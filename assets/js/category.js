@@ -25,7 +25,7 @@ UF.initCategory = function () {
     { id: "m", label: "1,81 a 2,00 m", test: (l) => l > 1.8 && l <= 2.0 },
     { id: "l", label: "Acima de 2,00 m", test: (l) => l > 2.0 }
   ];
-  const maxPrice = Math.max(...all.map((p) => pix(p.card)), 0);
+  const maxPrice = Math.max(...all.map((p) => pix(p.card, p)), 0);
   const PRESETS = maxPrice > 400 ? [[null, 150], [150, 300], [300, 600], [600, null]] : [[null, 30], [30, 60], [60, 100], [100, null]];
   const SORTS = [["relevance", "Mais relevantes"], ["price-asc", "Menor preço"], ["price-desc", "Maior preço"], ["discount", "Maior desconto"]];
   const st = { sub: "", brand: new Set(), cat: new Set(), parts: new Set(), len: new Set(), min: null, max: null, deals: false, sort: "relevance" };
@@ -37,7 +37,7 @@ UF.initCategory = function () {
 
   /* ---------- Filtro ---------- */
   function match(p, skip) {
-    const price = pix(p.card);
+    const price = pix(p.card, p);
     if (st.sub && p.type !== st.sub) return false;
     if (skip !== "brand" && st.brand.size && !st.brand.has(p.brand)) return false;
     if (skip !== "cat" && st.cat.size && !st.cat.has(p.cat)) return false;

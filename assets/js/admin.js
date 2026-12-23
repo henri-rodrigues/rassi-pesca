@@ -8,7 +8,7 @@ window.UF = window.UF || {};
 UF.initAdmin = function () {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const { brl, pix, installments, discount, img, esc, productUrl, isPhoto } = UF.fmt;
+  const { brl, pix, pixPct, pctLabel, installments, discount, img, esc, productUrl, isPhoto } = UF.fmt;
   const icon = UF.icon;
   const C = UF.catalog;
   const S = UF.STORE;
@@ -22,6 +22,8 @@ UF.initAdmin = function () {
     if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
     return Math.round(parseFloat(t) * 100) / 100;
   };
+  // Desconto no PIX digitado no painel: "5", "7,5" ou "10%". Vazio = NaN (usa o padrão da loja).
+  const parsePct = (s) => { const t = String(s || "").replace("%", "").replace(",", ".").trim(); return t === "" ? NaN : Math.round(parseFloat(t) * 10) / 10; };
   const money = (v) => (v ? v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
   const NO_PHOTO = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#f0eadf"/><path d="M110 200c23-37 58-55 95-55 32 0 60 16 75 33l25-23v90l-25-23c-15 17-43 33-75 33-37 0-72-18-95-55z" fill="none" stroke="#c9c9ce" stroke-width="10" stroke-linejoin="round"/><text x="200" y="320" font-family="sans-serif" font-size="26" fill="#8d8d94" text-anchor="middle">Adicione uma foto</text></svg>');
 
@@ -78,7 +80,7 @@ UF.initAdmin = function () {
         <small>${esc(p.brand || "")} · ${esc(catName(p.cat))} · Cód. ${esc(p.id.toUpperCase())}</small>
         <span class="arow-chips">${chipsHTML(p)}</span>
       </div>
-      <div class="arow-price">${p.list ? `<s>${brl(p.list)}</s>` : ""}<strong>${brl(p.card)}</strong><small>${brl(pix(p.card))} no PIX</small></div>
+      <div class="arow-price">${p.list ? `<s>${brl(p.list)}</s>` : ""}<strong>${brl(p.card)}</strong><small>${brl(pix(p.card, p))} no PIX</small></div>
       <label class="switch switch--sm"><input type="checkbox" data-stock="${esc(p.id)}"${p.out ? "" : " checked"}><span class="switch-ui"></span><span class="arow-stock">${p.out ? "Esgotado" : "Em estoque"}</span></label>
       <div class="arow-actions">
         <a class="btn btn--ghost btn--sm" href="${productUrl(p.id)}">Ver no site</a>
@@ -161,6 +163,8 @@ UF.initAdmin = function () {
       out: !F("inStock").checked,
       desc: F("desc").value.trim()
     };
+    const pct = parsePct(F("pix").value);
+    if (pct >= 0 && pct <= 90) p.pix = pct; // 0 também vale: produto sem desconto no PIX
     if (p.cat === "varas") {
       p.len = parseMoney(F("len").value) || null;
       p.parts = parseInt(F("parts").value, 10) || null;
@@ -183,7 +187,7 @@ UF.initAdmin = function () {
       if (promo >= price) { calc.innerHTML = `<span class="is-bad">O preço promocional precisa ser menor que ${brl(price)}.</span>`; return; }
     }
     const i = installments(p.card);
-    calc.innerHTML = `${p.list ? `<strong>${discount(p)}% de desconto</strong> · ` : ""}No PIX: <strong>${brl(pix(p.card))}</strong> (${Math.round(S.pixDiscount * 100)}% OFF) · no cartão: até ${i.n}x de ${brl(i.v)}`;
+    calc.innerHTML = `${p.list ? `<strong>${discount(p)}% de desconto</strong> · ` : ""}No PIX: <strong>${brl(pix(p.card, p))}</strong> (${pctLabel(pixPct(p))}% OFF) · no cartão: até ${i.n}x de ${brl(i.v)}`;
   }
 
   function renderPhotos() {
@@ -269,6 +273,7 @@ UF.initAdmin = function () {
     F("onSale").checked = onSale;
     F("price").value = p ? money(onSale ? p.list : p.card) : "";
     F("promo").value = onSale ? money(p.card) : "";
+    F("pix").value = pctLabel(p ? pixPct(p) : Math.round(S.pixDiscount * 1000) / 10);
     form.querySelector(`[name=tag][value="${p && p.tag ? p.tag : ""}"]`).checked = true;
     F("featured").checked = !!(p && p.featured);
     F("inStock").checked = !(p && p.out);
@@ -308,6 +313,8 @@ UF.initAdmin = function () {
     if (!photos.length) return showError("Adicione pelo menos uma foto.");
     if (!(price > 0)) { F("price").focus(); return showError("Informe o preço."); }
     if (F("onSale").checked && !(promo > 0 && promo < price)) { F("promo").focus(); return showError("O preço promocional precisa ser maior que zero e menor que o preço normal."); }
+    const pixIn = parsePct(F("pix").value);
+    if (F("pix").value.trim() && !(pixIn >= 0 && pixIn <= 90)) { F("pix").focus(); return showError("O desconto no PIX precisa ficar entre 0% e 90%."); }
     busy(saveBtn, true, "Salvando…");
     let res;
     try {

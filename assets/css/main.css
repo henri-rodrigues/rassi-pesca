@@ -990,7 +990,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .btn:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; }
 .gallery-thumbs { flex-direction: row; flex-wrap: wrap; }
 .gallery-thumb { width: 76px; height: 76px; border-radius: 10px; border: 2px solid var(--line); overflow: hidden; background: var(--white); transition: border-color .2s; }
-.gallery-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.gallery-thumb img { width: 100%; height: 100%; object-fit: contain; background: var(--white); }
 .gallery-thumb.is-on { border-color: var(--orange-500); }
 
 .admin { padding-bottom: 64px; }
@@ -1074,7 +1074,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .aphoto, .aphoto-add { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; }
 .aphoto { border: 1px solid var(--line); background: var(--white); }
 .aphoto.is-main { border: 2px solid var(--orange-500); }
-.aphoto img { width: 100%; height: 100%; object-fit: cover; }
+.aphoto img { width: 100%; height: 100%; object-fit: contain; background: var(--white); }
 .aphoto-main { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: 6px; background: var(--orange-500); color: var(--white); font-size: 11px; font-weight: 700; }
 .aphoto-actions { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
 .aphoto-actions button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgb(255 255 255 / .92); color: var(--ink-900); box-shadow: var(--shadow-sm); }
@@ -1146,3 +1146,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 @media (max-width: 640px) { .admin-login-card { padding: 24px 20px; } }
 /* Botões e campos com o atributo hidden somem de verdade (o display dos .btn venceria) */
 .btn[hidden], .admin-login [hidden] { display: none !important; }
+
+/* Ajuda abaixo de um campo do painel */
+.field-row small.field-help { font-size: var(--fs-xs); color: var(--ink-500); line-height: 1.4; }

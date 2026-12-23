@@ -6,7 +6,7 @@ window.UF = window.UF || {};
 UF.initProduct = function () {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const { brl, pix, installments, img, esc, catUrl, isPhoto } = UF.fmt;
+  const { brl, pix, pixPct, pctLabel, installments, img, esc, catUrl, isPhoto } = UF.fmt;
   const icon = UF.icon;
   const S = UF.STORE;
   const id = new URLSearchParams(location.search).get("id");
@@ -40,8 +40,10 @@ UF.initProduct = function () {
 
   const inst = installments(p.card);
   $("[data-list]").textContent = p.list ? `de ${brl(p.list)}` : "";
-  $("[data-pix]").textContent = brl(pix(p.card));
-  $(".price-box .pix-chip").lastChild.textContent = ` no PIX · ${Math.round(S.pixDiscount * 100)}% OFF`;
+  $("[data-pix]").textContent = brl(pix(p.card, p));
+  const pct = pixPct(p);
+  if (pct > 0) $(".price-box .pix-chip").lastChild.textContent = ` no PIX · ${pctLabel(pct)}% OFF`;
+  else $(".price-box .pix-chip").hidden = true;
   $("[data-card]").innerHTML = `ou <strong>${brl(p.card)}</strong> em até <strong>${inst.n}x de ${brl(inst.v)}</strong> sem juros no cartão`;
 
   /* ---------- Especificações ---------- */
@@ -80,7 +82,7 @@ UF.initProduct = function () {
     <h3>Como comprar</h3>
     <ul><li>Adicione ao carrinho e finalize: o pedido chega pronto no WhatsApp da loja.</li>
     <li>Retire na loja (${esc(S.address)}) ou receba em casa, com frete combinado.</li>
-    <li>Pague no PIX com ${Math.round(S.pixDiscount * 100)}% de desconto ou parcele em até ${S.maxInstallments}x sem juros.</li></ul>
+    <li>${pct > 0 ? `Pague no PIX com ${pctLabel(pct)}% de desconto ou parcele` : "Parcele"} em até ${S.maxInstallments}x sem juros.</li></ul>
     ${p.desc ? "" : `<p class="ship-note">Texto e preço de demonstração. No site da loja, cada produto traz a descrição do fabricante.</p>`}`;
 
   /* ---------- Galeria com zoom ---------- */
@@ -152,7 +154,7 @@ UF.initProduct = function () {
 
   /* ---------- Barra fixa (mobile) ---------- */
   $("[data-sticky-name]").textContent = p.name;
-  $("[data-sticky-price]").textContent = brl(pix(p.card));
+  $("[data-sticky-price]").textContent = brl(pix(p.card, p));
   const sticky = $(".sticky-buy");
   const buyRow = $(".buy-row");
   document.body.classList.add("has-sticky-buy");

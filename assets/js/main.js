@@ -241,6 +241,71 @@
     <div class="toast" role="status" aria-live="polite"></div>`;
   }
 
+  /* ---------- Promoção com limite (por tempo ou por quantidade) ----------
+     p.promoEnd = data/hora ISO em que a promoção termina; p.promoQty = unidades que restam na oferta.
+     Quando acaba, o produto volta ao preço normal sozinho (settlePromos, nas páginas do site). */
+  const onSale = (p) => !!(p.list && p.list > p.card);
+  const promoEndAt = (p) => { if (!onSale(p) || !p.promoEnd) return null; const d = new Date(p.promoEnd); return isNaN(d) ? null : d; };
+  const promoLeft = (p) => (onSale(p) && p.promoQty !== undefined && p.promoQty !== null && p.promoQty !== "" ? Math.max(0, parseInt(p.promoQty, 10) || 0) : null);
+  const promoEnded = (p) => { const e = promoEndAt(p); return (!!e && e <= Date.now()) || promoLeft(p) === 0; };
+  UF.promo = { end: promoEndAt, left: promoLeft, ended: promoEnded };
+  function settlePromos() {
+    UF.products.forEach((p) => { if (promoEnded(p)) { p.card = p.list; delete p.list; p._promoEnded = true; } });
+    if (UF.collections.ofertas) UF.collections.ofertas = UF.collections.ofertas.filter((id) => { const p = byId(id); return p && onSale(p); });
+  }
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const splitLeft = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 }; };
+  const fmtLeft = (ms) => { const t = splitLeft(ms); return t.d > 0 ? `${t.d}d ${pad2(t.h)}h ${pad2(t.m)}m` : `${pad2(t.h)}:${pad2(t.m)}:${pad2(t.s)}`; };
+  // Card: uma linha com o contador e/ou as unidades restantes
+  function promoLimitHTML(p) {
+    if (!onSale(p)) return "";
+    const e = promoEndAt(p), q = promoLeft(p);
+    let out = "";
+    if (e) out += e <= Date.now()
+      ? `<div class="promo-timer is-over">${icon("clock")}<span>Oferta encerrada</span></div>`
+      : `<div class="promo-timer" data-ends="${e.toISOString()}">${icon("clock")}<span>Termina em <strong data-countdown>${fmtLeft(e - Date.now())}</strong></span></div>`;
+    if (q !== null) out += `<div class="promo-qty${q <= 3 ? " is-low" : ""}">${icon("bolt")}<span>${q === 0 ? "Oferta esgotada" : q === 1 ? "<strong>Última unidade</strong> na oferta" : `Restam <strong>${q}</strong> unidades na oferta`}</span></div>`;
+    return out;
+  }
+  // Página do produto: contador grande (dias, horas, minutos, segundos)
+  function promoBoxHTML(p) {
+    if (!onSale(p)) return "";
+    const e = promoEndAt(p), q = promoLeft(p);
+    let out = "";
+    if (e && e > Date.now()) {
+      const t = splitLeft(e - Date.now());
+      const unit = (k, label) => `<span class="promo-unit"><b data-u="${k}">${pad2(t[k])}</b><small>${label}</small></span>`;
+      out += `<div class="promo-box" data-ends="${e.toISOString()}" role="timer" aria-label="Tempo restante da oferta">
+        <p class="promo-box-head">${icon("clock")} Oferta por tempo limitado. Termina em:</p>
+        <div class="promo-count">${unit("d", "dias")}${unit("h", "horas")}${unit("m", "min")}${unit("s", "seg")}</div>
+      </div>`;
+    }
+    if (q !== null && q > 0) out += `<div class="promo-box promo-box--qty${q <= 3 ? " is-low" : ""}">${icon("bolt")}<span>${q === 1 ? "<strong>Última unidade</strong> com este preço" : `Restam só <strong>${q}</strong> unidades com este preço`}</span></div>`;
+    return out;
+  }
+  UF.promoBoxHTML = promoBoxHTML;
+  // Atualiza todos os contadores da página uma vez por segundo
+  let promoTicker = null;
+  function startPromoTicker() {
+    if (promoTicker) return;
+    promoTicker = setInterval(() => {
+      $$("[data-ends]").forEach((el) => {
+        const ms = new Date(el.dataset.ends) - Date.now();
+        if (ms <= 0) {
+          el.removeAttribute("data-ends");
+          el.classList.add("is-over");
+          if (el.classList.contains("promo-box")) el.innerHTML = `<p class="promo-box-head">${icon("clock")} Esta oferta terminou. Atualize a página para ver o preço atual.</p>`;
+          else el.innerHTML = `${icon("clock")}<span>Oferta encerrada</span>`;
+          return;
+        }
+        const c = el.querySelector("[data-countdown]");
+        if (c) c.textContent = fmtLeft(ms);
+        const t = splitLeft(ms);
+        el.querySelectorAll("[data-u]").forEach((u) => { u.textContent = pad2(t[u.dataset.u]); });
+      });
+    }, 1000);
+  }
+
   /* ---------- Card de produto ---------- */
   function badgeHTML(p) {
     const off = discount(p);
@@ -269,6 +334,7 @@
           <span class="price-list">${p.list ? "de " + brl(p.list) : ""}</span>
           ${priceBlock(p)}
         </div>
+        ${promoLimitHTML(p)}
         ${p.out
           ? `<button class="btn btn--ghost pcard-cta" type="button" disabled>Esgotado</button>`
           : `<button class="btn btn--ghost pcard-cta" type="button" data-add="${p.id}">${icon("bag")} Adicionar</button>`}
@@ -838,6 +904,8 @@
 
   /* ---------- Boot ---------- */
   function boot() {
+    if (document.body.dataset.page !== "admin") settlePromos();
+    startPromoTicker();
     if (UF.SITE && UF.SITE.demo && !$(".demo-bar")) {
       document.body.insertAdjacentHTML("afterbegin", `<div class="demo-bar">Demonstração · proposta de site para a ${esc(S.name)}</div>`);
     }

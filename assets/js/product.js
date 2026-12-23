@@ -44,6 +44,7 @@ UF.initProduct = function () {
   const pct = pixPct(p);
   if (pct > 0) $(".price-box .pix-chip").lastChild.textContent = ` no PIX · ${pctLabel(pct)}% OFF`;
   else $(".price-box .pix-chip").hidden = true;
+  $(".price-box").insertAdjacentHTML("afterend", UF.promoBoxHTML(p));
   $("[data-card]").innerHTML = `ou <strong>${brl(p.card)}</strong> em até <strong>${inst.n}x de ${brl(inst.v)}</strong> sem juros no cartão`;
 
   /* ---------- Especificações ---------- */

@@ -9,6 +9,7 @@ UF.initAdmin = function () {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const { brl, pix, pixPct, pctLabel, installments, discount, img, esc, productUrl, isPhoto } = UF.fmt;
+  const P = UF.promo;
   const icon = UF.icon;
   const C = UF.catalog;
   const S = UF.STORE;
@@ -24,6 +25,9 @@ UF.initAdmin = function () {
   };
   // Desconto no PIX digitado no painel: "5", "7,5" ou "10%". Vazio = NaN (usa o padrão da loja).
   const parsePct = (s) => { const t = String(s || "").replace("%", "").replace(",", ".").trim(); return t === "" ? NaN : Math.round(parseFloat(t) * 10) / 10; };
+  // ISO -> valor do campo datetime-local (hora local)
+  const toLocalInput = (iso) => { const d = new Date(iso); if (isNaN(d)) return ""; const z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
+  const dateBR = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const money = (v) => (v ? v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
   const NO_PHOTO = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#f0eadf"/><path d="M110 200c23-37 58-55 95-55 32 0 60 16 75 33l25-23v90l-25-23c-15 17-43 33-75 33-37 0-72-18-95-55z" fill="none" stroke="#c9c9ce" stroke-width="10" stroke-linejoin="round"/><text x="200" y="320" font-family="sans-serif" font-size="26" fill="#8d8d94" text-anchor="middle">Adicione uma foto</text></svg>');
 
@@ -64,6 +68,9 @@ UF.initAdmin = function () {
     const off = discount(p);
     let out = "";
     if (off) out += `<span class="achip achip--promo">Promoção -${off}%</span>`;
+    if (off && P.ended(p)) out += `<span class="achip achip--ended">Promoção encerrada</span>`;
+    else if (off && P.end(p)) out += `<span class="achip">Até ${dateBR(p.promoEnd)}</span>`;
+    else if (off && P.left(p) !== null) out += `<span class="achip">Restam ${P.left(p)} na oferta</span>`;
     if (p.tag === "Novidade") out += `<span class="achip achip--new">Novidade</span>`;
     if (p.tag === "Vitrine") out += `<span class="achip">Na vitrine</span>`;
     if (p.featured) out += `<span class="achip">Destaque</span>`;
@@ -139,6 +146,11 @@ UF.initAdmin = function () {
   function updateDependent() {
     const sale = F("onSale").checked;
     $("[data-promo-field]").hidden = !sale;
+    $("[data-promo-limit]").hidden = !sale;
+    const lim = form.querySelector("[name=limit]:checked").value;
+    $("[data-limit-time]").hidden = lim !== "time";
+    $("[data-limit-qty]").hidden = lim !== "qty";
+    F("promoEnd").min = toLocalInput(new Date().toISOString());
     $("[data-price-label]").textContent = sale ? "Preço normal (de) *" : "Preço (cartão) *";
     $("[data-rod-fields]").hidden = F("cat").value !== "varas";
     fillDatalists();
@@ -165,6 +177,10 @@ UF.initAdmin = function () {
     };
     const pct = parsePct(F("pix").value);
     if (pct >= 0 && pct <= 90) p.pix = pct; // 0 também vale: produto sem desconto no PIX
+    // Limite da promoção (só vale com o produto em promoção)
+    const lim = form.querySelector("[name=limit]:checked").value;
+    if (sale && lim === "time" && F("promoEnd").value) { const d = new Date(F("promoEnd").value); if (!isNaN(d)) p.promoEnd = d.toISOString(); }
+    if (sale && lim === "qty" && F("promoQty").value !== "") { const q = parseInt(F("promoQty").value, 10); if (q >= 0) p.promoQty = q; }
     if (p.cat === "varas") {
       p.len = parseMoney(F("len").value) || null;
       p.parts = parseInt(F("parts").value, 10) || null;
@@ -274,6 +290,10 @@ UF.initAdmin = function () {
     F("price").value = p ? money(onSale ? p.list : p.card) : "";
     F("promo").value = onSale ? money(p.card) : "";
     F("pix").value = pctLabel(p ? pixPct(p) : Math.round(S.pixDiscount * 1000) / 10);
+    const lim = p && p.promoEnd ? "time" : p && p.promoQty !== undefined && p.promoQty !== null ? "qty" : "";
+    form.querySelector(`[name=limit][value="${lim}"]`).checked = true;
+    F("promoEnd").value = p && p.promoEnd ? toLocalInput(p.promoEnd) : "";
+    F("promoQty").value = p && p.promoQty !== undefined && p.promoQty !== null ? String(p.promoQty) : "";
     form.querySelector(`[name=tag][value="${p && p.tag ? p.tag : ""}"]`).checked = true;
     F("featured").checked = !!(p && p.featured);
     F("inStock").checked = !(p && p.out);
@@ -285,11 +305,11 @@ UF.initAdmin = function () {
   }
 
   form.addEventListener("input", (e) => {
-    if (e.target.matches("[data-on-sale], [data-cat-select]")) updateDependent();
+    if (e.target.matches("[data-on-sale], [data-cat-select], [name=limit]")) updateDependent();
     if (!errBox.hidden) showError("");
     renderPreview();
   });
-  form.addEventListener("change", (e) => { if (e.target.matches("[data-cat-select], [data-on-sale]")) { updateDependent(); renderPreview(); } });
+  form.addEventListener("change", (e) => { if (e.target.matches("[data-cat-select], [data-on-sale], [name=limit]")) { updateDependent(); renderPreview(); } });
   $$("[data-money]", form).forEach((el) => el.addEventListener("blur", () => { const v = parseMoney(el.value); el.value = v > 0 ? money(v) : ""; renderPreview(); }));
   $$("[data-editor-close]", dlg).forEach((b) => b.addEventListener("click", () => dlg.close()));
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
@@ -315,6 +335,18 @@ UF.initAdmin = function () {
     if (F("onSale").checked && !(promo > 0 && promo < price)) { F("promo").focus(); return showError("O preço promocional precisa ser maior que zero e menor que o preço normal."); }
     const pixIn = parsePct(F("pix").value);
     if (F("pix").value.trim() && !(pixIn >= 0 && pixIn <= 90)) { F("pix").focus(); return showError("O desconto no PIX precisa ficar entre 0% e 90%."); }
+    if (F("onSale").checked) {
+      const lim = form.querySelector("[name=limit]:checked").value;
+      if (lim === "time") {
+        const d = new Date(F("promoEnd").value);
+        if (!F("promoEnd").value || isNaN(d)) { F("promoEnd").focus(); return showError("Escolha a data e a hora em que a promoção termina."); }
+        if (d <= new Date()) { F("promoEnd").focus(); return showError("A data de término precisa ser no futuro. Para encerrar a promoção, desligue \"Em promoção\"."); }
+      }
+      if (lim === "qty") {
+        const q = Number(F("promoQty").value);
+        if (F("promoQty").value === "" || !Number.isInteger(q) || q < 0) { F("promoQty").focus(); return showError("Informe quantas unidades estão na promoção (número inteiro)."); }
+      }
+    }
     busy(saveBtn, true, "Salvando…");
     let res;
     try {

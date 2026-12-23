@@ -1361,3 +1361,4 @@ ul { margin: 0; padding: 0; list-style: none; }
 .import-table tr.is-bad { background: #fff5f4; }
 .import-table s { color: var(--ink-500); }
 [data-import-progress] { margin-top: 10px; font-size: var(--fs-sm); }
+.pdp-meta .verified.is-out .icon { display: none; }

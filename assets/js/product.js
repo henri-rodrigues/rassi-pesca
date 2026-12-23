@@ -151,7 +151,7 @@ UF.initProduct = function () {
   function updateBuy() {
     const off = unavailable();
     const v = $(".pdp-meta .verified");
-    if (v) { v.classList.toggle("is-out", !!off); v.lastChild.textContent = off ? (p.out ? "Esgotado no momento" : `${V.label(p)} esgotada`) : "Disponível na loja"; }
+    if (v) { v.classList.toggle("is-out", !!off); v.lastChild.textContent = off ? (p.out ? "Esgotado no momento" : `Esgotado: ${chosen}`) : "Disponível na loja"; }
     $$("[data-buy], [data-buy-now], [data-qty-minus], [data-qty-plus], [data-qty]").forEach((b) => (b.disabled = !!off));
     $$("[data-buy]").forEach((b, k) => (b.lastChild.textContent = off ? " Esgotado" : buyLabels[k]));
     $("[data-ask]").lastChild.textContent = off ? " Avisar quando chegar" : " Tirar dúvida";

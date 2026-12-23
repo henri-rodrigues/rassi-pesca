@@ -7,5 +7,9 @@
    Na publicação pelo GitHub Pages este arquivo é gerado de novo a partir das variáveis do
    repositório (Settings > Secrets and variables > Actions > Variables), se elas existirem. */
 window.UF = window.UF || {};
-UF.SUPABASE = { url: "", anonKey: "" };
+// Projeto de testes rassi-pesca-dev (a loja real terá outro projeto)
+UF.SUPABASE = {
+  url: "https://nhkmwqwfsqqjfafdzlfy.supabase.co",
+  anonKey: "sb_publishable_gsJAbznzWkiDaCLySSUXgA_EmTURiND"
+};
 UF.SITE = { demo: true };

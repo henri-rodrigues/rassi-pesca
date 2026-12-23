@@ -26,3 +26,8 @@ node_modules/
 
 # Outro projeto na mesma pasta (não faz parte do site da Rassi)
 bach-musicale/
+
+# Senhas locais do Supabase (nunca no GitHub)
+supabase/.segredos/
+supabase/.temp/
+.env

@@ -13,6 +13,7 @@ _site/
 !.claude/gen-seed.html
 !.claude/build-single.ps1
 !.claude/test-admin.html
+!.claude/gen-demo.mjs
 
 # Sistema
 Thumbs.db

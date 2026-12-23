@@ -61,3 +61,4 @@ Depois abra http://127.0.0.1:5510.
 - `.claude/build-seed.ps1`: gera `supabase/seed.sql` a partir de `data.js`.
 - `.claude/build-single.ps1`: gera uma demonstração em arquivo único (offline, sem banco).
 - `.claude/test-admin.html`: teste automático da Área da loja no modo demonstração.
+- `.claude/gen-demo.mjs`: gera o catálogo de demonstração (255 produtos fictícios com fotos ilustradas em `assets/img/demo/`), o bloco DEMO de `data.js` e `supabase/demo.sql` (produtos, visitas, pedidos, avisos e banner de exemplo). Na versão final, com os produtos da loja, apague o bloco DEMO e essas fotos.

@@ -1362,3 +1362,5 @@ ul { margin: 0; padding: 0; list-style: none; }
 .import-table s { color: var(--ink-500); }
 [data-import-progress] { margin-top: 10px; font-size: var(--fs-sm); }
 .pdp-meta .verified.is-out .icon { display: none; }
+.grid-more { display: grid; justify-items: center; gap: 12px; margin-top: 28px; color: var(--ink-500); font-size: var(--fs-sm); }
+.grid-more:empty { display: none; }

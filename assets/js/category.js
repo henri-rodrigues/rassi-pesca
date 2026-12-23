@@ -152,15 +152,39 @@ UF.initCategory = function () {
     return chips;
   }
 
+  // Catálogo grande: mostra os produtos aos poucos (botão "Mostrar mais").
+  const PAGE = 36;
+  let shown = PAGE, current = [];
+  const moreBox = document.createElement("div");
+  moreBox.className = "grid-more";
+  $("[data-grid]").after(moreBox);
+  function paintMore() {
+    const left = current.length - shown;
+    moreBox.innerHTML = left > 0
+      ? `<p>Mostrando ${shown} de ${current.length} produtos</p><button class="btn btn--dark" type="button" data-more>Mostrar mais ${Math.min(PAGE, left)}</button>`
+      : "";
+  }
+  moreBox.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-more]")) return;
+    const from = shown;
+    shown += PAGE;
+    $("[data-grid]").insertAdjacentHTML("beforeend", current.slice(from, shown).map(UF.cardHTML).join(""));
+    paintMore();
+    const first = $("[data-grid]").children[from];
+    if (first) { const a = first.querySelector("a"); if (a) a.focus({ preventScroll: true }); }
+  });
+
   function apply() {
     const list = sorted(all.filter((p) => match(p)));
     const chips = activeChips();
+    current = list; shown = PAGE;
 
     $("[data-grid]").innerHTML = list.length
-      ? list.map(UF.cardHTML).join("")
+      ? list.slice(0, shown).map(UF.cardHTML).join("")
       : `<div class="empty-state"><p><strong>Nenhum produto encontrado.</strong></p><p>Tente outra busca ou remova algum filtro.</p><br><button class="btn btn--dark" type="button" data-clear>Limpar filtros</button></div>`;
 
     $("[data-count]").innerHTML = `<strong>${list.length}</strong> ${list.length === 1 ? "produto" : "produtos"}`;
+    paintMore();
 
     const active = $("[data-active]");
     active.innerHTML = chips.map((c, i) => `<button class="chip is-active" type="button" data-chip="${i}" aria-label="Remover filtro ${esc(c.label)}">${esc(c.label)} ${icon("x")}</button>`).join("")

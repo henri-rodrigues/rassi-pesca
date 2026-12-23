@@ -40,14 +40,23 @@
     <header class="admin-head">
       <div>
         <span class="section-kicker">Área da loja</span>
-        <h1>Produtos</h1>
-        <p>Cadastre produtos com foto, preço e promoção. O que você salva aparece na hora no site.</p>
+        <h1 data-admin-h1>Produtos</h1>
+        <p data-admin-sub>Cadastre produtos com foto, preço e promoção. O que você salva aparece na hora no site.</p>
       </div>
       <button class="btn btn--primary btn--lg" type="button" data-admin-new data-icon="plus">Novo produto</button>
     </header>
 
     <p class="admin-note" data-admin-note><span data-icon="support"></span><span><strong>Demonstração:</strong> os produtos ficam salvos neste navegador. Na versão final, o painel tem senha e salva tudo online, para a loja cadastrar do celular ou do computador.</span></p>
 
+    <nav class="admin-tabs" role="tablist" aria-label="Seções da Área da loja">
+      <button type="button" role="tab" id="tab-produtos" aria-controls="panel-produtos" aria-selected="true" data-admin-tab="produtos"><span data-icon="grid"></span>Produtos</button>
+      <button type="button" role="tab" id="tab-avisos" aria-controls="panel-avisos" aria-selected="false" tabindex="-1" data-admin-tab="avisos"><span data-icon="bell"></span>Avisos de chegada <span class="admin-tab-count" hidden data-alerts-count></span></button>
+      <button type="button" role="tab" id="tab-banner" aria-controls="panel-banner" aria-selected="false" tabindex="-1" data-admin-tab="banner"><span data-icon="image"></span>Banner da home</button>
+      <button type="button" role="tab" id="tab-relatorio" aria-controls="panel-relatorio" aria-selected="false" tabindex="-1" data-admin-tab="relatorio"><span data-icon="chart"></span>Relatório</button>
+      <button type="button" role="tab" id="tab-importar" aria-controls="panel-importar" aria-selected="false" tabindex="-1" data-admin-tab="importar"><span data-icon="upload"></span>Importar planilha</button>
+    </nav>
+
+    <section id="panel-produtos" role="tabpanel" aria-labelledby="tab-produtos" data-admin-panel="produtos">
     <section class="admin-stats" aria-label="Resumo" data-admin-stats></section>
 
     <div class="admin-toolbar">
@@ -73,6 +82,12 @@
         <button class="btn btn--ghost btn--sm" type="button" data-admin-reset>Restaurar catálogo original</button>
       </div>
     </footer>
+    </section>
+
+    <section id="panel-avisos" role="tabpanel" aria-labelledby="tab-avisos" hidden data-admin-panel="avisos"></section>
+    <section id="panel-banner" role="tabpanel" aria-labelledby="tab-banner" hidden data-admin-panel="banner"></section>
+    <section id="panel-relatorio" role="tabpanel" aria-labelledby="tab-relatorio" hidden data-admin-panel="relatorio"></section>
+    <section id="panel-importar" role="tabpanel" aria-labelledby="tab-importar" hidden data-admin-panel="importar"></section>
     </div>
   </main>
 
@@ -113,6 +128,29 @@
           </fieldset>
 
           <fieldset class="admin-group">
+            <legend>Variações</legend>
+            <p class="admin-hint">Use quando o mesmo produto vem em cores, tamanhos ou pesos diferentes. Cada variação pode ter foto e estoque próprios; o cliente escolhe na página do produto.</p>
+            <label class="field-row admin-var-label"><span>Tipo de variação</span>
+              <select name="variantLabel"><option>Cor</option><option>Tamanho</option><option>Gramatura</option><option>Modelo</option></select>
+            </label>
+            <div class="admin-variants" data-variants></div>
+            <button class="btn btn--ghost btn--sm" type="button" data-variant-add data-icon="plus">Adicionar variação</button>
+          </fieldset>
+
+          <fieldset class="admin-group">
+            <legend>Kit / Compre junto</legend>
+            <label class="switch"><input type="checkbox" name="isKit" data-is-kit><span class="switch-ui"></span><span><strong>Este produto é um kit</strong><small>Junte produtos do catálogo e venda por um preço de combo. O kit aparece como "Compre junto" na página de cada item.</small></span></label>
+            <div class="admin-kit" hidden data-kit-box>
+              <div class="admin-url">
+                <input list="admin-products" placeholder="Digite o nome ou o código de um produto" data-kit-search aria-label="Produto para incluir no kit">
+                <button class="btn btn--ghost btn--sm" type="button" data-kit-add>Incluir</button>
+              </div>
+              <div class="admin-kit-items" data-kit-items></div>
+              <p class="admin-calc" data-kit-calc></p>
+            </div>
+          </fieldset>
+
+          <fieldset class="admin-group">
             <legend>Preço</legend>
             <div class="field-grid">
               <label class="field-row"><span data-price-label>Preço (cartão) *</span><input name="price" required inputmode="decimal" placeholder="0,00" data-money></label>
@@ -147,6 +185,12 @@
           </fieldset>
 
           <fieldset class="admin-group">
+            <legend>Indicado para</legend>
+            <p class="admin-hint">Marque as pescarias em que este produto deve aparecer no "Monte seu kit". O site já sugere produtos por categoria e tipo; aqui você inclui outros.</p>
+            <div class="admin-tags admin-species" data-species-box></div>
+          </fieldset>
+
+          <fieldset class="admin-group">
             <legend>Descrição</legend>
             <label class="field-row"><span class="sr-only">Descrição</span><textarea name="desc" rows="4" maxlength="1500" placeholder="Detalhes, medidas, para que tipo de pesca é indicado…"></textarea></label>
           </fieldset>
@@ -168,6 +212,7 @@
       </div>
     </form>
     <datalist id="admin-brands"></datalist>
+    <datalist id="admin-products"></datalist>
     <datalist id="admin-types"></datalist>
   </dialog>
 
@@ -177,6 +222,7 @@
   <script src="assets/js/config.js" defer></script>
   <script src="assets/js/catalog.js" defer></script>
   <script src="assets/js/admin.js" defer></script>
+  <script src="assets/js/admin-extra.js" defer></script>
   <script src="assets/js/main.js" defer></script>
 </body>
 </html>

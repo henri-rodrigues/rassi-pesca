@@ -144,3 +144,67 @@ UF.instagram = [
   "assets/img/rassi/isca-popper-vermelho-dourado.jpg",
   "assets/img/rassi/isca-crank-sardinha.jpg"
 ];
+
+/* "Monte seu kit" por espécie (pesca.html).
+   groups: o que recomendar, com a dica de equipamento e as regras para achar os produtos do catálogo.
+   Uma regra casa por categoria e, se tiver, por tipo. Além das regras, entram os produtos marcados
+   no painel com "Indicado para" esta espécie (campo species). Textos de orientação geral: a loja
+   pode ajustar à vontade. */
+UF.species = [
+  { slug: "tucunare", name: "Tucunaré", img: "assets/img/rassi/isca-stick-verde-rosa.jpg",
+    where: "Rios e represas", short: "Ataque explosivo na superfície e briga forte.",
+    desc: "O tucunaré ataca a isca com violência, principalmente na superfície, perto de galhadas e pedras. Pede equipamento firme e arremesso preciso.",
+    groups: [
+      { title: "Vara", tip: "Vara de carretilha de 6'0\" a 6'3\", de 14 a 20 lb, ação rápida.", rules: [{ cat: "varas", types: ["Carretilha"] }] },
+      { title: "Carretilha", tip: "Perfil baixo com freio de 4 a 7 kg e recolhimento rápido.", rules: [{ cat: "carretilhas" }] },
+      { title: "Linha", tip: "Multifilamento de 20 a 30 lb, com líder de fluorcarbono.", rules: [{ cat: "linhas" }] },
+      { title: "Iscas", tip: "Stick, hélice e popper na superfície; shad e minnow na meia água.", rules: [{ cat: "iscas", types: ["Superfície", "Meia água"] }] },
+      { title: "Acessórios", tip: "Snap reforçado para trocar de isca rápido.", rules: [{ cat: "acessorios" }] }
+    ] },
+  { slug: "traira", name: "Traíra", img: "assets/img/rassi/isca-popper-vermelho-dourado.jpg",
+    where: "Lagoas, brejos e margens com vegetação", short: "Fisgada na superfície, no meio do mato.",
+    desc: "A traíra fica escondida na vegetação e ataca iscas barulhentas na superfície. Dentes afiados: use líder e garatéias firmes.",
+    groups: [
+      { title: "Vara", tip: "Vara de carretilha de 5'6\" a 6'3\", de 12 a 20 lb.", rules: [{ cat: "varas", types: ["Carretilha"] }] },
+      { title: "Carretilha", tip: "Perfil baixo, freio de 4 a 6 kg.", rules: [{ cat: "carretilhas" }] },
+      { title: "Linha", tip: "Multifilamento de 20 a 30 lb e líder de aço ou fluorcarbono grosso.", rules: [{ cat: "linhas" }] },
+      { title: "Iscas", tip: "Popper, stick e iscas de hélice, de 7 a 12 cm.", rules: [{ cat: "iscas", types: ["Superfície"] }] },
+      { title: "Acessórios", tip: "Snap reforçado e alicate de contenção.", rules: [{ cat: "acessorios" }] }
+    ] },
+  { slug: "tilapia", name: "Tilápia", img: "assets/img/rassi/fachada.jpg",
+    where: "Pesqueiros, represas e lagos", short: "Pesca leve, ótima para começar e levar a família.",
+    desc: "A tilápia é a estrela dos pesqueiros. Equipamento leve deixa a pesca mais divertida e sensível para sentir a beliscada.",
+    groups: [
+      { title: "Vara", tip: "Vara de molinete leve, de 1,80 a 2,10 m, de 6 a 14 lb.", rules: [{ cat: "varas", types: ["Molinete"] }] },
+      { title: "Molinete", tip: "Molinete 1000 a 3000, ultra light ou água doce.", rules: [{ cat: "molinetes", types: ["Ultra light", "Água doce"] }] },
+      { title: "Linha", tip: "Multifilamento fino ou monofilamento de 0,20 a 0,30 mm.", rules: [{ cat: "linhas" }] },
+      { title: "Acessórios", tip: "Snap pequeno, girador e anzóis de tilápia.", rules: [{ cat: "acessorios" }] }
+    ] },
+  { slug: "dourado", name: "Dourado", img: "assets/img/rassi/isca-minnow-prata-laranja.jpg",
+    where: "Rios com correnteza", short: "Saltos e corridas fortes, o rei do rio.",
+    desc: "O dourado vive na correnteza e dá saltos na briga. Pede iscas de meia água maiores, freio confiável e linha resistente.",
+    groups: [
+      { title: "Vara", tip: "Vara de 6'0\" a 7'0\", de 17 a 30 lb, para molinete ou carretilha.", rules: [{ cat: "varas" }] },
+      { title: "Molinete ou carretilha", tip: "Molinete 3000 a 4000 ou carretilha com freio de 6 kg ou mais.", rules: [{ cat: "molinetes", types: ["Água doce"] }, { cat: "carretilhas" }] },
+      { title: "Linha", tip: "Multifilamento de 30 a 40 lb.", rules: [{ cat: "linhas" }] },
+      { title: "Iscas", tip: "Minnows e shads de meia água de 10 a 14 cm.", rules: [{ cat: "iscas", types: ["Meia água"] }] }
+    ] },
+  { slug: "robalo", name: "Robalo", img: "assets/img/rassi/isca-shad-verde-limao.jpg",
+    where: "Estuários, mangues e costeiras", short: "Pesca no litoral, entre pedras e mangue.",
+    desc: "O robalo caça em estuários e costeiras. Iscas de meia água e micro jigs funcionam bem; o equipamento precisa aguentar a água salgada.",
+    groups: [
+      { title: "Vara", tip: "Vara de 6'0\" a 7'0\", de 12 a 25 lb.", rules: [{ cat: "varas" }] },
+      { title: "Molinete", tip: "Molinete 3000 a 5000 para água salgada.", rules: [{ cat: "molinetes", types: ["Água salgada"] }] },
+      { title: "Linha", tip: "Multifilamento de 20 a 30 lb com líder de fluorcarbono.", rules: [{ cat: "linhas" }] },
+      { title: "Iscas e jigs", tip: "Minnows de meia água e micro jigs de 10 a 20 g.", rules: [{ cat: "iscas", types: ["Meia água"] }, { cat: "jigs", types: ["Micro jigs"] }] }
+    ] },
+  { slug: "oceanica", name: "Pesca embarcada no mar", img: "assets/img/rassi/isca-crank-sardinha.jpg",
+    where: "Mar aberto, de barco", short: "Jumping jig para olho-de-boi, anchova e cia.",
+    desc: "Na pesca embarcada o jig trabalha na coluna d'água. Equipamento robusto, molinete grande e linha resistente fazem a diferença.",
+    groups: [
+      { title: "Vara", tip: "Vara de jigging ou de molinete pesada, de 20 a 50 lb.", rules: [{ cat: "varas", types: ["Molinete"] }] },
+      { title: "Molinete", tip: "Molinete 5000 a 8000 para água salgada, freio de 9 kg ou mais.", rules: [{ cat: "molinetes", types: ["Água salgada"] }] },
+      { title: "Linha", tip: "Multifilamento de 40 a 65 lb.", rules: [{ cat: "linhas" }] },
+      { title: "Jigs", tip: "Jumping jigs de 45 a 200 g, conforme a profundidade.", rules: [{ cat: "jigs", types: ["Jumping jigs"] }] }
+    ] }
+];

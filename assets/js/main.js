@@ -55,11 +55,16 @@
     "chev-left": '<path d="m15 6-6 6 6 6"/>',
     "chev-down": '<path d="m6 9 6 6 6-6"/>',
     "arrow-right": '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    "arrow-down": '<path d="M12 4v14M6 12l6 6 6-6"/>',
     truck: '<path d="M3 6h11v10H3zM14 9h4l3 3.5V16h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
     card: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/>',
     support: '<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/>',
     store: '<path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5 12v8h14v-8M10 20v-5h4v5"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-5M12 16V8M16 16v-3"/>',
+    upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 15v4h14v-4"/>',
+    image: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 16-5-5L6 19"/>',
     award: '<circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 7 5-2.5 5 2.5-1.5-7"/>',
     star: '<path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/>',
     pix: '<path d="M12 2.5 21.5 12 12 21.5 2.5 12z"/>',
@@ -166,6 +171,7 @@
         <div class="container"><ul class="catnav-list">
           <li class="catnav-item"><a class="catnav-link catnav-link--all" href="categoria.html">${icon("grid")} Todas as categorias</a>${allCatsMega()}</li>
           <li class="catnav-item"><a class="catnav-link catnav-link--deal" href="categoria.html?ofertas=1">${icon("bolt")} Ofertas</a></li>
+          <li class="catnav-item"><a class="catnav-link catnav-link--kit" href="pesca.html">${icon("fish")} Monte seu kit</a></li>
           ${UF.categories.map((c) => `<li class="catnav-item"><a class="catnav-link" href="${catUrl(c.slug)}">${esc(c.name)} ${icon("chev-down")}</a>${megaHTML(c)}</li>`).join("")}
         </ul></div>
       </nav>
@@ -176,6 +182,7 @@
         <div class="drawer-account" data-drawer-account></div>
         <div class="drawer-body">
           <a class="drawer-cat drawer-cat--deal" href="categoria.html?ofertas=1"><span>${icon("bolt")} Ofertas</span>${icon("chev-right")}</a>
+          <a class="drawer-cat" href="pesca.html"><span>${icon("fish")} Monte seu kit por espécie</span>${icon("chev-right")}</a>
           ${UF.categories.map((c) => `<a class="drawer-cat" href="${catUrl(c.slug)}"><span>${esc(c.name)} <small>${c.count}</small></span>${icon("chev-right")}</a>`).join("")}
         </div>
         <div class="drawer-foot"><a class="btn btn--ghost btn--block btn--sm" href="${waLink()}" target="_blank" rel="noopener">${icon("whatsapp")} ${S.whatsappLabel}</a></div>
@@ -239,6 +246,39 @@
     </footer>
     <a class="wa-float" href="${waLink("Olá! Vim pelo site da Rassi Pesca.")}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp">${icon("whatsapp")}<span>Fale com a gente</span></a>
     <div class="toast" role="status" aria-live="polite"></div>`;
+  }
+
+  /* ---------- Variações (cor, tamanho, gramatura...) e kits ----------
+     p.variants = [{ name, photo?: índice da foto, out?: true }], p.variantLabel = "Cor" | "Tamanho" | ...
+     p.kitItems = [ids]: o produto é um kit com esses itens, vendido pelo preço dele (combo). */
+  const variantsOf = (p) => (p && Array.isArray(p.variants) ? p.variants.filter((v) => v && v.name) : []);
+  const variantLabel = (p) => (p && p.variantLabel) || "Opção";
+  const PLURAL = { Cor: "cores", Tamanho: "tamanhos", Gramatura: "gramaturas", Modelo: "modelos", "Opção": "opções" };
+  const variantPlural = (p) => PLURAL[variantLabel(p)] || "opções";
+  const photosOf = (p) => (p.imgs && p.imgs.length ? p.imgs : [p.img]).filter(Boolean);
+  const variantImg = (p, name) => {
+    const v = variantsOf(p).find((x) => x.name === name);
+    const ph = photosOf(p);
+    return v && Number.isInteger(v.photo) && ph[v.photo] ? ph[v.photo] : p.img;
+  };
+  const kitItemsOf = (p) => (p && Array.isArray(p.kitItems) ? p.kitItems.map(byId).filter(Boolean) : []);
+  const kitsWith = (id) => UF.products.filter((k) => Array.isArray(k.kitItems) && k.kitItems.includes(id));
+  UF.variants = { of: variantsOf, label: variantLabel, plural: variantPlural, img: variantImg, photos: photosOf };
+  UF.kits = { items: kitItemsOf, with: kitsWith };
+  // Regras automáticas nas páginas do site (não no painel): variação e kit decidem o "esgotado",
+  // e o kit mostra como preço "de" a soma dos itens comprados separados.
+  function settleVariantsAndKits() {
+    UF.products.forEach((p) => {
+      const vs = variantsOf(p);
+      if (vs.length && vs.every((v) => v.out)) p.out = true;
+    });
+    UF.products.forEach((p) => {
+      const items = kitItemsOf(p);
+      if (!items.length) return;
+      if (items.some((x) => x.out)) p.out = true;
+      const sum = Math.round(items.reduce((s, x) => s + x.card, 0) * 100) / 100;
+      if (!p.list && sum > p.card) { p.list = sum; p._kitList = true; }
+    });
   }
 
   /* ---------- Promoção com limite (por tempo ou por quantidade) ----------
@@ -335,9 +375,13 @@
           ${priceBlock(p)}
         </div>
         ${promoLimitHTML(p)}
+        ${variantsOf(p).length > 1 ? `<span class="pcard-variants">${variantsOf(p).length} ${variantPlural(p)}</span>` : ""}
+        ${p.kitItems && p.kitItems.length ? `<span class="pcard-variants">Kit com ${p.kitItems.length} itens</span>` : ""}
         ${p.out
           ? `<button class="btn btn--ghost pcard-cta" type="button" disabled>Esgotado</button>`
-          : `<button class="btn btn--ghost pcard-cta" type="button" data-add="${p.id}">${icon("bag")} Adicionar</button>`}
+          : variantsOf(p).length > 1
+            ? `<a class="btn btn--ghost pcard-cta" href="${url}">${icon("bag")} Escolher ${esc(variantLabel(p).toLowerCase())}</a>`
+            : `<button class="btn btn--ghost pcard-cta" type="button" data-add="${p.id}">${icon("bag")} Adicionar</button>`}
       </div>
     </article>`;
   }
@@ -388,6 +432,7 @@
      Carrinho
      ========================================================================== */
   const getCart = () => store.get("cart", []).filter((i) => byId(i.id) && i.qty > 0);
+  const lineKey = (i) => `${i.id}|${i.v || ""}`;
   const setCart = (c) => { store.set("cart", c); updateCartBadge(); renderCart(); };
   const cartCount = () => getCart().reduce((s, i) => s + i.qty, 0);
   const cartTotals = () => getCart().reduce((t, i) => {
@@ -410,18 +455,27 @@
     $$("[data-cart-head]").forEach((el) => (el.textContent = n ? `(${n})` : ""));
   }
 
-  function addToCart(id, qty = 1) {
+  function addToCart(id, qty = 1, variant) {
     const p = byId(id);
     if (!p) return;
-    if (p.out) { toast(`<span><strong>Produto esgotado</strong><br>Chame a loja no WhatsApp para saber quando chega.</span>`); return; }
+    if (p.out) { toast(`<span><strong>Produto esgotado</strong><br>Toque em "Avisar quando chegar" na página do produto.</span>`); return; }
+    const vs = variantsOf(p);
+    if (vs.length) {
+      // Sem variação escolhida (ex.: botão de um card): usa a primeira disponível
+      const v = vs.find((x) => x.name === variant) || vs.find((x) => !x.out);
+      if (!v || v.out) { toast(`<span><strong>${esc(variantLabel(p))} esgotada</strong><br>Escolha outra opção ou peça para avisar quando chegar.</span>`); return; }
+      variant = v.name;
+    } else variant = undefined;
     const cart = getCart();
-    const line = cart.find((i) => i.id === id);
-    if (line) line.qty = Math.min(99, line.qty + qty); else cart.push({ id, qty });
+    const line = cart.find((i) => i.id === id && (i.v || "") === (variant || ""));
+    if (line) line.qty = Math.min(99, line.qty + qty); else cart.push(variant ? { id, qty, v: variant } : { id, qty });
     lastOrder = null;
     store.set("cart", cart);
     updateCartBadge(true);
     renderCart();
-    toast(`<img src="${img(p.img, 100)}" alt=""><span><strong>Adicionado ao carrinho</strong><br>${esc(p.name.slice(0, 48))}${p.name.length > 48 ? "…" : ""}</span><button type="button" data-cart-open>Ver carrinho</button>`);
+    if (UF.catalog && UF.catalog.track) UF.catalog.track(id, "cart", qty);
+    const pic = variant ? variantImg(p, variant) : p.img;
+    toast(`<img src="${img(pic, 100)}" alt=""><span><strong>Adicionado ao carrinho</strong><br>${esc(p.name.slice(0, 48))}${p.name.length > 48 ? "…" : ""}${variant ? ` · ${esc(variant)}` : ""}</span><button type="button" data-cart-open>Ver carrinho</button>`);
   }
   UF.addToCart = addToCart;
   UF.openCart = () => openDrawer($("#cart-drawer"));
@@ -466,10 +520,13 @@
         <ul class="cart-items">
           ${cart.map((i) => {
             const p = byId(i.id);
-            return `<li class="cart-item" data-line="${p.id}">
-              <a class="cart-item-media${isPhoto(p) ? " is-photo" : ""}" href="${productUrl(p.id)}"><img src="${img(p.img, 160)}" alt=""></a>
+            const kit = kitItemsOf(p);
+            return `<li class="cart-item" data-line="${esc(lineKey(i))}">
+              <a class="cart-item-media${isPhoto(p) && !i.v ? " is-photo" : ""}" href="${productUrl(p.id)}"><img src="${img(i.v ? variantImg(p, i.v) : p.img, 160)}" alt=""></a>
               <div class="cart-item-info">
                 <a class="cart-item-name" href="${productUrl(p.id)}">${esc(p.name)}</a>
+                ${i.v ? `<span class="cart-item-var">${esc(variantLabel(p))}: <strong>${esc(i.v)}</strong></span>` : ""}
+                ${kit.length ? `<span class="cart-item-var">Inclui: ${kit.map((x) => esc(x.name.split("|")[0].trim())).join(" + ")}</span>` : ""}
                 <span class="cart-item-unit">${brl(pix(p.card, p))} no PIX · ${brl(p.card)} no cartão</span>
                 <div class="cart-item-row">
                   <div class="qty qty--sm">
@@ -522,13 +579,13 @@
     if (line && e.target.closest("[data-line-qty]")) {
       const d = +e.target.closest("[data-line-qty]").dataset.lineQty;
       const cart = getCart();
-      const it = cart.find((i) => i.id === line.dataset.line);
+      const it = cart.find((i) => lineKey(i) === line.dataset.line);
       it.qty = Math.min(99, it.qty + d);
       setCart(cart.filter((i) => i.qty > 0));
       return;
     }
     if (line && e.target.closest("[data-line-remove]")) {
-      setCart(getCart().filter((i) => i.id !== line.dataset.line));
+      setCart(getCart().filter((i) => lineKey(i) !== line.dataset.line));
       return;
     }
     if (e.target.closest("[data-checkout]")) { startCheckout(); return; }
@@ -561,7 +618,10 @@
     const lines = cart.map((i, k) => {
       const p = byId(i.id);
       const unit = isPix ? pix(p.card, p) : p.card;
-      return `${k + 1}. ${i.qty}x ${p.name}\n    ${brl(unit)} cada = *${brl(unit * i.qty)}*`;
+      const kit = kitItemsOf(p);
+      return `${k + 1}. ${i.qty}x ${p.name}${i.v ? ` (${variantLabel(p)}: ${i.v})` : ""}\n`
+        + (kit.length ? `    Kit com: ${kit.map((x) => x.name).join(" + ")}\n` : "")
+        + `    ${brl(unit)} cada = *${brl(unit * i.qty)}*`;
     });
     const addr = [user.endereco, user.bairro, user.cidade, user.cep && `CEP ${user.cep}`].filter(Boolean).join(", ");
     const out = [
@@ -591,6 +651,7 @@
     const t = cartTotals();
     const orders = store.get("orders", []);
     orders.unshift({ code, date: new Date().toISOString(), total: checkout.payment === "PIX" ? t.pix : t.card, items: cartCount() });
+    if (UF.catalog && UF.catalog.track) getCart().forEach((i) => UF.catalog.track(i.id, "order", i.qty));
     store.set("orders", orders.slice(0, 10));
     window.open(url, "_blank", "noopener");
     lastOrder = { code, url };
@@ -892,6 +953,52 @@
       </a>`).join("");
   }
 
+  /* ---------- Banner de campanha (editado na Área da loja) ----------
+     UF.settings.banner = { active, kicker, title, text, button, link, img, start, end }.
+     Quando ativo (e dentro das datas, se tiver), entra como primeiro destaque do carrossel. */
+  function bannerActive(b) {
+    if (!b || !b.active || !b.title) return false;
+    const now = Date.now();
+    if (b.start && Date.parse(b.start) > now) return false;
+    if (b.end && Date.parse(b.end) < now) return false;
+    return true;
+  }
+  UF.bannerActive = bannerActive;
+  function bannerSlideHTML(b, preview) {
+    const link = b.link || "categoria.html?ofertas=1";
+    const ext = /^https?:/i.test(link);
+    return `<article class="hero-slide hero-slide--store hero-slide--campaign${preview ? " is-active" : ""}" aria-roledescription="slide">
+      ${b.img ? `<img class="hero-bg" src="${esc(img(b.img, 1600))}" alt="" aria-hidden="true">` : ""}
+      <div class="hero-copy">
+        ${b.kicker ? `<span class="hero-eyebrow">${icon("bolt")}${esc(b.kicker)}</span>` : ""}
+        <h2 class="hero-title">${esc(b.title)}</h2>
+        ${b.text ? `<p class="hero-text">${esc(b.text)}</p>` : ""}
+        ${b.button ? `<div class="hero-actions"><a class="btn btn--primary btn--lg" href="${esc(link)}"${ext ? ` target="_blank" rel="noopener"` : ""}>${esc(b.button)} ${icon("arrow-right")}</a></div>` : ""}
+      </div>
+    </article>`;
+  }
+  UF.bannerSlideHTML = bannerSlideHTML;
+  function renderBanner() {
+    const b = UF.settings && UF.settings.banner;
+    const frame = $(".hero-frame");
+    if (!frame || !bannerActive(b)) return;
+    const first = $(".hero-slide", frame);
+    first.classList.remove("is-active");
+    first.insertAdjacentHTML("beforebegin", bannerSlideHTML(b));
+    $(".hero-slide", frame).classList.add("is-active");
+    const dots = $(".hero-dots");
+    if (dots) dots.insertAdjacentHTML("afterbegin", `<button class="hero-dot" type="button"></button>`);
+    const slides = $$(".hero-slide", frame);
+    slides.forEach((s, k) => s.setAttribute("aria-label", `${k + 1} de ${slides.length}`));
+    $$(".hero-dot").forEach((d, k) => d.setAttribute("aria-label", `Ir para o destaque ${k + 1}`));
+    // A primeira dobra deixa de ser o h1 da loja: o h1 do slide original continua no HTML
+  }
+
+  function renderSpeciesHome() {
+    const grid = $("[data-species-home]");
+    if (grid && UF.speciesTiles && UF.species) grid.innerHTML = UF.speciesTiles(UF.species);
+  }
+
   function renderStoreInfo() {
     $$("[data-store-hours]").forEach((el) => (el.innerHTML = S.hours.map(([d, h]) => `<li><span>${d}</span><strong>${h}</strong></li>`).join("")));
     $$("[data-store-address]").forEach((el) => (el.textContent = `${S.address} · ${S.city}`));
@@ -904,7 +1011,7 @@
 
   /* ---------- Boot ---------- */
   function boot() {
-    if (document.body.dataset.page !== "admin") settlePromos();
+    if (document.body.dataset.page !== "admin") { settlePromos(); settleVariantsAndKits(); }
     startPromoTicker();
     if (UF.SITE && UF.SITE.demo && !$(".demo-bar")) {
       document.body.insertAdjacentHTML("afterbegin", `<div class="demo-bar">Demonstração · proposta de site para a ${esc(S.name)}</div>`);
@@ -934,7 +1041,8 @@
     modal.addEventListener("close", () => { accountCtx = {}; });
 
     const page = document.body.dataset.page;
-    if (page === "home") { renderCatGrid(); initHero(); }
+    if (page === "home") { renderCatGrid(); renderBanner(); initHero(); renderSpeciesHome(); }
+    if (page === "species" && UF.initSpecies) UF.initSpecies();
     if (page === "category" && UF.initCategory) UF.initCategory();
     if (page === "product" && UF.initProduct) UF.initProduct();
     if (page === "admin" && UF.initAdmin) UF.initAdmin();

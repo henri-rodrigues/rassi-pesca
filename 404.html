@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Página não encontrada · Rassi Pesca</title>
+  <meta name="robots" content="noindex">
+  <script>
+    // Link de compartilhamento de um produto cadastrado depois da última publicação (p/<id>.html):
+    // leva direto para a página do produto.
+    (function () {
+      var m = location.pathname.match(/^(.*)\/p\/([\w-]+)\.html$/);
+      if (m) location.replace(m[1] + "/produto.html?id=" + encodeURIComponent(m[2]) + location.hash);
+    })();
+  </script>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, sans-serif; background: #0a0a0b; color: #fff; text-align: center; padding: 24px; }
+    a { color: #f0a868; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Página não encontrada</h1>
+    <p>O endereço pode ter mudado. <a href="./">Voltar para a loja</a></p>
+  </main>
+</body>
+</html>

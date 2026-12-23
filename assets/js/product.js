@@ -102,30 +102,157 @@ UF.initProduct = function () {
     main.addEventListener("click", (e) => { if (e.target.closest("button")) return; setOrigin(e); main.classList.toggle("is-zoom"); });
   }
 
+  /* ---------- Estatística: produto visto (uma vez por visita) ---------- */
+  try {
+    const seen = JSON.parse(sessionStorage.getItem("rassi-viewed") || "[]");
+    if (!seen.includes(p.id)) { UF.catalog.track && UF.catalog.track(p.id, "view"); sessionStorage.setItem("rassi-viewed", JSON.stringify([...seen, p.id].slice(-200))); }
+  } catch { /* sem sessionStorage: não conta */ }
+
+  /* ---------- Variações ---------- */
+  const V = UF.variants;
+  const variants = V.of(p);
+  let chosen = null; // nome da variação escolhida
+  if (variants.length) {
+    const label = V.label(p);
+    $(".buy-row").insertAdjacentHTML("beforebegin", `
+      <div class="variant-pick" role="radiogroup" aria-label="${esc(label)}">
+        <p class="variant-pick-head">${esc(label)}: <strong data-var-name></strong></p>
+        <div class="variant-chips">${variants.map((v) => `
+          <button type="button" class="variant-chip${v.out ? " is-out" : ""}${Number.isInteger(v.photo) ? " has-photo" : ""}" role="radio" aria-checked="false" data-var="${esc(v.name)}" title="${esc(v.name)}${v.out ? " (esgotado)" : ""}">
+            ${Number.isInteger(v.photo) && V.photos(p)[v.photo] ? `<img src="${img(V.photos(p)[v.photo], 120)}" alt="">` : ""}<span>${esc(v.name)}</span>
+          </button>`).join("")}
+        </div>
+      </div>`);
+  }
+  function choose(name) {
+    const v = variants.find((x) => x.name === name);
+    if (!v) return;
+    chosen = v.name;
+    $("[data-var-name]").textContent = v.name + (v.out ? " · esgotado" : "");
+    $$("[data-var]").forEach((b) => { const on = b.dataset.var === v.name; b.classList.toggle("is-on", on); b.setAttribute("aria-checked", on); });
+    if (Number.isInteger(v.photo) && V.photos(p)[v.photo]) {
+      mainImg.src = img(V.photos(p)[v.photo], 800);
+      $$("[data-thumb]").forEach((x) => { const on = +x.dataset.thumb === v.photo; x.classList.toggle("is-on", on); x.setAttribute("aria-pressed", on); });
+    }
+    updateBuy();
+  }
+  $$("[data-var]").forEach((b) => b.addEventListener("click", () => choose(b.dataset.var)));
+
   /* ---------- Quantidade e compra ---------- */
   const qty = $("[data-qty]");
   const clamp = (v) => Math.min(99, Math.max(1, v || 1));
   $("[data-qty-minus]").addEventListener("click", () => (qty.value = clamp(+qty.value - 1)));
   $("[data-qty-plus]").addEventListener("click", () => (qty.value = clamp(+qty.value + 1)));
   qty.addEventListener("change", () => (qty.value = clamp(parseInt(qty.value, 10))));
-  $$("[data-buy]").forEach((b) => b.addEventListener("click", () => UF.addToCart(p.id, clamp(+qty.value))));
-  $("[data-buy-now]").addEventListener("click", () => { UF.addToCart(p.id, clamp(+qty.value)); if (!p.out) UF.openCart(); });
-  if (p.out) {
+  $$("[data-buy]").forEach((b) => b.addEventListener("click", () => UF.addToCart(p.id, clamp(+qty.value), chosen)));
+  $("[data-buy-now]").addEventListener("click", () => { if (unavailable()) return; UF.addToCart(p.id, clamp(+qty.value), chosen); UF.openCart(); });
+  const unavailable = () => p.out || (chosen && (variants.find((x) => x.name === chosen) || {}).out);
+  const buyLabels = $$("[data-buy]").map((b) => b.lastChild.textContent);
+  function updateBuy() {
+    const off = unavailable();
     const v = $(".pdp-meta .verified");
-    if (v) { v.classList.add("is-out"); v.lastChild.textContent = "Esgotado no momento"; }
-    $$("[data-buy], [data-buy-now], [data-qty-minus], [data-qty-plus], [data-qty]").forEach((b) => (b.disabled = true));
-    $$("[data-buy]").forEach((b) => (b.lastChild.textContent = " Esgotado"));
-    $("[data-ask]").lastChild.textContent = " Avisar quando chegar";
+    if (v) { v.classList.toggle("is-out", !!off); v.lastChild.textContent = off ? (p.out ? "Esgotado no momento" : `${V.label(p)} esgotada`) : "Disponível na loja"; }
+    $$("[data-buy], [data-buy-now], [data-qty-minus], [data-qty-plus], [data-qty]").forEach((b) => (b.disabled = !!off));
+    $$("[data-buy]").forEach((b, k) => (b.lastChild.textContent = off ? " Esgotado" : buyLabels[k]));
+    $("[data-ask]").lastChild.textContent = off ? " Avisar quando chegar" : " Tirar dúvida";
+    renderNotify(off);
   }
+
+  /* ---------- Me avise quando chegar ---------- */
+  const me = (() => { try { return JSON.parse(localStorage.getItem("rassi-user") || "null") || {}; } catch { return {}; } })();
+  $(".pdp-wa").insertAdjacentHTML("afterend", `<div class="notify" hidden data-notify></div>`);
+  const notifyBox = $("[data-notify]");
+  const doneKey = () => `${p.id}|${chosen || ""}`;
+  const alreadyAsked = () => { try { return JSON.parse(localStorage.getItem("rassi-alerts-sent") || "[]").includes(doneKey()); } catch { return false; } };
+  function renderNotify(off) {
+    notifyBox.hidden = !off;
+    if (!off) return;
+    const what = chosen && !p.out ? `${V.label(p).toLowerCase()} ${chosen}` : "este produto";
+    notifyBox.innerHTML = alreadyAsked()
+      ? `<p class="notify-head">${icon("check")} Aviso registrado</p><p>Quando ${esc(what)} chegar, a loja te chama no WhatsApp.</p>`
+      : `<p class="notify-head">${icon("bell")} Avise-me quando chegar</p>
+        <p>Deixe seu nome e WhatsApp: a ${esc(S.name)} te chama quando ${esc(what)} voltar ao estoque.</p>
+        <form class="notify-form" novalidate data-notify-form>
+          <label class="field-row"><span>Seu nome</span><input name="nome" autocomplete="name" maxlength="80" required value="${esc(me.nome || "")}"></label>
+          <label class="field-row"><span>WhatsApp com DDD</span><input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="(16) 99999-9999" required value="${esc(me.whatsapp || "")}"></label>
+          <p class="form-error" hidden data-notify-error></p>
+          <button class="btn btn--dark btn--block" type="submit" data-icon="bell">Quero ser avisado</button>
+          <small class="notify-legal">Usamos seu número só para este aviso.</small>
+        </form>`;
+    UF.hydrateIcons && UF.hydrateIcons(notifyBox);
+  }
+  notifyBox.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const nome = form.elements.nome.value.trim();
+    let phone = form.elements.whatsapp.value.replace(/\D/g, "");
+    const err = $("[data-notify-error]", form);
+    const fail = (m) => { err.textContent = m; err.hidden = false; };
+    if (nome.length < 2) return fail("Informe seu nome.");
+    if (phone.length === 10 || phone.length === 11) phone = "55" + phone;
+    if (!/^55\d{10,11}$/.test(phone)) return fail("Informe o WhatsApp com DDD, ex.: (16) 99999-9999.");
+    const btn = form.querySelector("button[type=submit]");
+    btn.disabled = true;
+    const res = await UF.catalog.alerts.add({ productId: p.id, variant: chosen && !p.out ? chosen : null, name: nome, phone });
+    btn.disabled = false;
+    if (!res.ok) return fail(res.error || "Não foi possível registrar agora.");
+    try { const list = JSON.parse(localStorage.getItem("rassi-alerts-sent") || "[]"); localStorage.setItem("rassi-alerts-sent", JSON.stringify([...list, doneKey()].slice(-100))); } catch { /* ignora */ }
+    renderNotify(true);
+    UF.toast(`${icon("check")}<span><strong>Pronto!</strong><br>Vamos te avisar no WhatsApp.</span>`);
+  });
 
   const ask = $("[data-ask]");
   ask.href = UF.waLink(`Olá! Tenho uma dúvida sobre este produto: ${p.name}`);
   ask.target = "_blank"; ask.rel = "noopener";
+  ask.addEventListener("click", (e) => {
+    if (!unavailable()) return;
+    e.preventDefault();
+    notifyBox.scrollIntoView({ behavior: "smooth", block: "center" });
+    const first = notifyBox.querySelector("input"); if (first) first.focus({ preventScroll: true });
+  });
+  if (variants.length) choose((variants.find((x) => !x.out) || variants[0]).name);
+  else updateBuy();
 
+  /* ---------- Kit: o que vem nele / Compre junto ---------- */
+  const K = UF.kits;
+  const short = (n) => esc(n.split("|")[0].trim());
+  const kitItems = K.items(p);
+  if (kitItems.length) {
+    const sum = kitItems.reduce((s, x) => s + x.card, 0);
+    $(".pdp-actions").insertAdjacentHTML("afterend", `
+      <section class="kit-box" aria-labelledby="kit-title">
+        <h2 class="kit-title" id="kit-title">${icon("bag")} O que vem neste kit</h2>
+        <ul class="kit-list">${kitItems.map((x) => `
+          <li><a href="${UF.fmt.productUrl(x.id)}"><img src="${img(x.img, 120)}" alt=""><span>${short(x.name)}</span></a><small>${brl(x.card)}</small></li>`).join("")}
+        </ul>
+        <p class="kit-sum">Separados: <s>${brl(sum)}</s> · no kit: <strong>${brl(p.card)}</strong>${sum > p.card ? ` · você economiza <strong>${brl(sum - p.card)}</strong>` : ""}</p>
+      </section>`);
+  }
+  const combos = K.with(p.id).filter((k) => !k.out && k.id !== p.id);
+  if (combos.length) {
+    $(".pdp-actions").insertAdjacentHTML("afterend", combos.slice(0, 2).map((k) => {
+      const items = K.items(k);
+      const sum = items.reduce((s, x) => s + x.card, 0);
+      return `<section class="combo" aria-label="Compre junto">
+        <p class="combo-head">${icon("bolt")} Compre junto e economize${sum > k.card ? ` ${brl(sum - k.card)}` : ""}</p>
+        <div class="combo-items">${items.map((x, n) => `${n ? `<span class="combo-plus" aria-hidden="true">+</span>` : ""}<a href="${UF.fmt.productUrl(x.id)}" title="${esc(x.name)}"><img src="${img(x.img, 120)}" alt="${esc(x.name)}"></a>`).join("")}</div>
+        <p class="combo-name"><a href="${UF.fmt.productUrl(k.id)}">${esc(k.name)}</a></p>
+        <div class="combo-foot">
+          <div><small>${sum > k.card ? `de <s>${brl(sum)}</s> por` : "por"}</small><strong>${brl(pix(k.card, k))}</strong><small>no PIX</small></div>
+          <button class="btn btn--primary btn--sm" type="button" data-add="${k.id}">${icon("bag")} Adicionar o kit</button>
+        </div>
+      </section>`;
+    }).join(""));
+  }
+
+  // Link de compartilhar: p/<id>.html é gerada na publicação com foto, nome e preço (Open Graph),
+  // então o WhatsApp mostra a prévia do produto. Quem abre o link cai nesta página.
+  const shareUrl = /^https?:/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)
+    ? new URL(`p/${encodeURIComponent(p.id)}.html`, location.href).href : location.href;
   $("[data-share]").addEventListener("click", async () => {
     try {
-      if (navigator.share) await navigator.share({ title: document.title, url: location.href });
-      else { await navigator.clipboard.writeText(location.href); UF.toast(`${icon("check")}<span>Link copiado.</span>`); }
+      if (navigator.share) await navigator.share({ title: p.name, text: `${p.name} na ${UF.STORE.name}`, url: shareUrl });
+      else { await navigator.clipboard.writeText(shareUrl); UF.toast(`${icon("check")}<span>Link copiado.</span>`); }
     } catch { /* compartilhamento cancelado */ }
   });
 

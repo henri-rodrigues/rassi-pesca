@@ -4,6 +4,8 @@
      de alguém da equipe e grava no banco. Fotos vão para o Storage (bucket "produtos").
    - Demonstração (sem config, como no arquivo único): catálogo de data.js + alterações guardadas
      no navegador (localStorage "rassi-admin" = { products: [...], removed: [ids] }).
+   Além dos produtos: avisos de chegada (alerts), configurações do site (settings, ex.: banner)
+   e estatísticas (track/report). No modo demonstração tudo isso fica no localStorage.
    As páginas esperam UF.catalog.ready antes de montar a tela.
    Carregar depois de data.js (e config.js) e antes de main.js. */
 window.UF = window.UF || {};
@@ -17,6 +19,24 @@ window.UF = window.UF || {};
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const base = { products: clone(UF.products), collections: clone(UF.collections) };
   const baseIds = new Set(base.products.map((p) => p.id));
+  UF.settings = UF.settings || {};
+  const ls = {
+    get(k, d) { try { const v = localStorage.getItem("rassi-" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("rassi-" + k, JSON.stringify(v)); return true; } catch { return false; } }
+  };
+  // Resumo das estatísticas: { product_id, views, carts, orders }
+  const summarize = (events, days) => {
+    const since = Date.now() - days * 864e5;
+    const map = new Map();
+    events.filter((e) => Date.parse(e.created_at) > since).forEach((e) => {
+      const r = map.get(e.product_id) || { product_id: e.product_id, views: 0, carts: 0, orders: 0 };
+      if (e.kind === "view") r.views += 1;
+      if (e.kind === "cart") r.carts += e.qty || 1;
+      if (e.kind === "order") r.orders += e.qty || 1;
+      map.set(e.product_id, r);
+    });
+    return [...map.values()];
+  };
 
   /* ---------- Produto do site <-> linha da tabela products ---------- */
   const MAPPED = ["id", "name", "brand", "cat", "type", "img", "imgs", "card", "list", "tag", "featured", "out", "desc", "len", "parts"];
@@ -95,9 +115,26 @@ window.UF = window.UF || {};
       return true;
     }
     apply();
+    UF.settings = ls.get("settings", {});
     return {
       online: false,
       ready: Promise.resolve(),
+      alerts: {
+        async add(a) {
+          const list = ls.get("alerts", []);
+          list.unshift({ id: Date.now(), product_id: a.productId, variant: a.variant || null, name: a.name, phone: a.phone, created_at: new Date().toISOString() });
+          return { ok: ls.set("alerts", list.slice(0, 500)) };
+        },
+        async list() { return { ok: true, rows: ls.get("alerts", []) }; },
+        async remove(id) { ls.set("alerts", ls.get("alerts", []).filter((x) => x.id !== id)); return { ok: true }; }
+      },
+      async setSetting(key, value) { UF.settings[key] = value; return { ok: ls.set("settings", UF.settings) }; },
+      track(productId, kind, qty = 1) {
+        const list = ls.get("events", []);
+        list.push({ product_id: productId, kind, qty, created_at: new Date().toISOString() });
+        ls.set("events", list.slice(-3000));
+      },
+      async report(days = 30) { return { ok: true, rows: summarize(ls.get("events", []), days) }; },
       isEdited: (id) => read().products.some((p) => p.id === id),
       async save(product) {
         const data = read();
@@ -137,10 +174,21 @@ window.UF = window.UF || {};
       const offers = products.filter((p) => p.list > p.card && (p._edited || !baseIds.has(p.id))).map((p) => p.id);
       publish(products, created, offers);
     }
-    // Leitura pública: uma chamada simples à API do banco, sem baixar a biblioteca
-    const ready = fetch(`${url}/rest/v1/products?select=*&order=created_at.desc`, { headers: { apikey: SB.anonKey } })
+    // Leitura pública: chamadas simples à API do banco, sem baixar a biblioteca
+    const H = { apikey: SB.anonKey };
+    const settingsReady = fetch(`${url}/rest/v1/site_settings?select=key,value`, { headers: H })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => { list.forEach((s) => { UF.settings[s.key] = s.value; }); })
+      .catch(() => { /* sem configurações: o site usa o padrão */ });
+    // Envio público (aviso de chegada, estatística): grava sem ler de volta
+    const post = (table, body, keepalive) => fetch(`${url}/rest/v1/${table}`, {
+      method: "POST", keepalive: !!keepalive,
+      headers: { ...H, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify(body)
+    });
+    const ready = fetch(`${url}/rest/v1/products?select=*&order=created_at.desc`, { headers: H })
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-      .then((data) => { rows = data; apply(); })
+      .then((data) => { rows = data; apply(); return settingsReady; })
       .catch((err) => {
         // Sem banco (fora do ar, chave errada): mostra o catálogo de data.js para o site não ficar vazio
         console.warn("[catálogo] não consegui ler o Supabase, usando data.js:", err);
@@ -162,6 +210,45 @@ window.UF = window.UF || {};
       error: null,
       client,
       isEdited: (id) => !!(UF.products.find((p) => p.id === id) || {})._edited,
+      alerts: {
+        async add(a) {
+          try {
+            const r = await post("stock_alerts", { product_id: a.productId, variant: a.variant || null, name: a.name, phone: a.phone });
+            return r.ok ? { ok: true } : { ok: false, error: "Não foi possível registrar agora. Tente de novo ou chame a loja no WhatsApp." };
+          } catch { return { ok: false, error: "Sem conexão. Confira a internet e tente de novo." }; }
+        },
+        async list() {
+          try {
+            const sb = await client();
+            const { data, error } = await sb.from("stock_alerts").select("*").order("created_at", { ascending: false });
+            return error ? { ok: false, error: friendly(error) } : { ok: true, rows: data };
+          } catch (e) { return { ok: false, error: friendly(e) }; }
+        },
+        async remove(id) {
+          try {
+            const sb = await client();
+            const { error } = await sb.from("stock_alerts").delete().eq("id", id);
+            return error ? { ok: false, error: friendly(error) } : { ok: true };
+          } catch (e) { return { ok: false, error: friendly(e) }; }
+        }
+      },
+      async setSetting(key, value) {
+        try {
+          const sb = await client();
+          const { error } = await sb.from("site_settings").upsert({ key, value, updated_at: new Date().toISOString() });
+          if (error) return { ok: false, error: friendly(error) };
+          UF.settings[key] = value;
+          return { ok: true };
+        } catch (e) { return { ok: false, error: friendly(e) }; }
+      },
+      track(productId, kind, qty = 1) { post("product_events", { product_id: productId, kind, qty: Math.min(99, Math.max(1, qty)) }, true).catch(() => {}); },
+      async report(days = 30) {
+        try {
+          const sb = await client();
+          const { data, error } = await sb.rpc("product_report", { days });
+          return error ? { ok: false, error: friendly(error) } : { ok: true, rows: data.map((r) => ({ ...r, views: +r.views, carts: +r.carts, orders: +r.orders })) };
+        } catch (e) { return { ok: false, error: friendly(e) }; }
+      },
       async signIn(email, password) {
         const sb = await client();
         const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });

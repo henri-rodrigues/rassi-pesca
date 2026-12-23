@@ -107,3 +107,86 @@ create policy "equipe apaga fotos" on storage.objects
 
 -- Versão antiga da função (ficava exposta na API). Some depois que as regras acima usam a nova.
 drop function if exists public.is_staff();
+
+-- =====================================================================================
+-- Recursos da loja (dez/2026): avisos de chegada, configurações do site e estatísticas
+-- =====================================================================================
+
+-- ---------- Avisos de chegada ("me avise quando chegar") ----------
+-- O visitante deixa nome e WhatsApp num produto esgotado. Só a equipe vê a lista.
+create table if not exists public.stock_alerts (
+  id         bigint generated always as identity primary key,
+  product_id text not null references public.products (id) on delete cascade,
+  variant    text check (variant is null or char_length(variant) <= 60),
+  name       text not null check (char_length(name) between 2 and 80),
+  phone      text not null check (phone ~ '^[0-9]{10,13}$'),
+  created_at timestamptz not null default now()
+);
+create index if not exists stock_alerts_product_idx on public.stock_alerts (product_id);
+alter table public.stock_alerts enable row level security;
+
+drop policy if exists "visitante pede aviso" on public.stock_alerts;
+create policy "visitante pede aviso" on public.stock_alerts
+  for insert to anon, authenticated with check (char_length(name) between 2 and 80);
+drop policy if exists "equipe ve avisos" on public.stock_alerts;
+create policy "equipe ve avisos" on public.stock_alerts
+  for select to authenticated using (private.is_staff());
+drop policy if exists "equipe apaga avisos" on public.stock_alerts;
+create policy "equipe apaga avisos" on public.stock_alerts
+  for delete to authenticated using (private.is_staff());
+
+-- ---------- Configurações do site (ex.: banner da página inicial) ----------
+create table if not exists public.site_settings (
+  key        text primary key check (char_length(key) <= 40),
+  value      jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.site_settings enable row level security;
+
+drop policy if exists "todos leem configuracoes" on public.site_settings;
+create policy "todos leem configuracoes" on public.site_settings
+  for select to anon, authenticated using (true);
+drop policy if exists "equipe cria configuracoes" on public.site_settings;
+create policy "equipe cria configuracoes" on public.site_settings
+  for insert to authenticated with check (private.is_staff());
+drop policy if exists "equipe edita configuracoes" on public.site_settings;
+create policy "equipe edita configuracoes" on public.site_settings
+  for update to authenticated using (private.is_staff()) with check (private.is_staff());
+drop policy if exists "equipe apaga configuracoes" on public.site_settings;
+create policy "equipe apaga configuracoes" on public.site_settings
+  for delete to authenticated using (private.is_staff());
+
+-- ---------- Estatísticas dos produtos (relatório da Área da loja) ----------
+-- Só contagens: qual produto foi visto, posto no carrinho ou pedido. Nada sobre quem visitou.
+create table if not exists public.product_events (
+  id         bigint generated always as identity primary key,
+  product_id text not null check (char_length(product_id) <= 80),
+  kind       text not null check (kind in ('view', 'cart', 'order')),
+  qty        smallint not null default 1 check (qty between 1 and 99),
+  created_at timestamptz not null default now()
+);
+create index if not exists product_events_created_idx on public.product_events (created_at desc);
+alter table public.product_events enable row level security;
+
+drop policy if exists "visitante registra evento" on public.product_events;
+create policy "visitante registra evento" on public.product_events
+  for insert to anon, authenticated with check (kind in ('view', 'cart', 'order'));
+drop policy if exists "equipe le eventos" on public.product_events;
+create policy "equipe le eventos" on public.product_events
+  for select to authenticated using (private.is_staff());
+
+-- Resumo por produto nos últimos N dias. "security invoker": roda com as regras de quem chama,
+-- então só a equipe (que pode ler product_events) recebe números.
+create or replace function public.product_report(days integer default 30)
+returns table (product_id text, views bigint, carts bigint, orders bigint)
+language sql stable security invoker set search_path = '' as $$
+  select e.product_id,
+         count(*) filter (where e.kind = 'view'),
+         coalesce(sum(e.qty) filter (where e.kind = 'cart'), 0),
+         coalesce(sum(e.qty) filter (where e.kind = 'order'), 0)
+  from public.product_events e
+  where e.created_at > now() - make_interval(days => greatest(1, least(days, 365)))
+  group by e.product_id;
+$$;
+revoke all on function public.product_report(integer) from public, anon;
+grant execute on function public.product_report(integer) to authenticated;

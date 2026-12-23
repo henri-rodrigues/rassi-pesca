@@ -134,6 +134,11 @@ UF.initAdmin = function () {
   preview.inert = true;
   let photos = [];
   let editingId = null;
+  let variants = [];  // [{ name, photo (índice da foto ou null), out }]
+  let kitItems = [];  // ids dos produtos do kit
+  const MAX_VARIANTS = 12, MAX_KIT = 6;
+  const shortName = (n) => String(n || "").split("|")[0].trim();
+  $("[data-species-box]").innerHTML = (UF.species || []).map((s) => `<label><input type="checkbox" name="species" value="${s.slug}"><span>${esc(s.name)}</span></label>`).join("");
 
   function fillDatalists() {
     const brands = [...new Set(UF.products.map((p) => p.brand).filter(Boolean))].sort();
@@ -141,6 +146,8 @@ UF.initAdmin = function () {
     const cat = UF.categories.find((c) => c.slug === F("cat").value);
     const types = [...new Set([...(cat ? cat.subs : []), ...UF.products.filter((p) => p.cat === F("cat").value).map((p) => p.type)].filter(Boolean))];
     $("#admin-types").innerHTML = types.map((t) => `<option value="${esc(t)}">`).join("");
+    $("#admin-products").innerHTML = UF.products.filter((p) => p.id !== editingId && !(p.kitItems && p.kitItems.length))
+      .map((p) => `<option value="${esc(shortName(p.name))} · ${esc(p.id.toUpperCase())}">`).join("");
   }
 
   function updateDependent() {
@@ -153,6 +160,13 @@ UF.initAdmin = function () {
     F("promoEnd").min = toLocalInput(new Date().toISOString());
     $("[data-price-label]").textContent = sale ? "Preço normal (de) *" : "Preço (cartão) *";
     $("[data-rod-fields]").hidden = F("cat").value !== "varas";
+    // Kit: o preço "de" é a soma dos itens, então a promoção manual fica escondida
+    const isKit = F("isKit").checked;
+    $("[data-kit-box]").hidden = !isKit;
+    const saleSwitch = F("onSale").closest(".switch");
+    saleSwitch.hidden = isKit;
+    if (isKit && F("onSale").checked) { F("onSale").checked = false; $("[data-promo-field]").hidden = true; $("[data-promo-limit]").hidden = true; $("[data-price-label]").textContent = "Preço do kit (cartão) *"; }
+    else if (isKit) $("[data-price-label]").textContent = "Preço do kit (cartão) *";
     fillDatalists();
   }
 
@@ -185,6 +199,14 @@ UF.initAdmin = function () {
       p.len = parseMoney(F("len").value) || null;
       p.parts = parseInt(F("parts").value, 10) || null;
     }
+    const vs = variants.filter((v) => v.name.trim());
+    if (vs.length) {
+      p.variantLabel = F("variantLabel").value;
+      p.variants = vs.map((v) => ({ name: v.name.trim(), ...(Number.isInteger(v.photo) && photos[v.photo] ? { photo: v.photo } : {}), ...(v.out ? { out: true } : {}) }));
+    }
+    if (F("isKit").checked && kitItems.length) p.kitItems = kitItems.slice();
+    const sp = $$("[name=species]:checked", form).map((c) => c.value);
+    if (sp.length) p.species = sp;
     Object.keys(p).forEach((k) => { if (p[k] === "" || p[k] === null || p[k] === false) delete p[k]; });
     return p;
   }
@@ -217,8 +239,80 @@ UF.initAdmin = function () {
         </div>
       </div>`).join("")
       + (photos.length < MAX_PHOTOS ? `<label class="aphoto-add">${icon("plus")}<span>Adicionar foto</span><small>ou arraste aqui</small><input type="file" accept="image/*" multiple hidden data-photo-file></label>` : "");
+    renderVariants();
     renderPreview();
   }
+
+  /* ---------- Variações ---------- */
+  function renderVariants() {
+    const box = $("[data-variants]");
+    box.innerHTML = variants.map((v, i) => `
+      <div class="avar" data-var-row="${i}">
+        <input aria-label="Nome da variação ${i + 1}" placeholder="Ex.: Verde e rosa" maxlength="60" value="${esc(v.name)}" data-var-name>
+        <select aria-label="Foto da variação ${i + 1}" data-var-photo>
+          <option value="">Sem foto</option>
+          ${photos.map((_, k) => `<option value="${k}"${v.photo === k ? " selected" : ""}>Foto ${k + 1}${k ? "" : " (principal)"}</option>`).join("")}
+        </select>
+        <label class="avar-stock"><input type="checkbox" data-var-stock${v.out ? "" : " checked"}> Disponível</label>
+        <button type="button" class="icon-btn" aria-label="Remover variação ${i + 1}" data-var-del>${icon("trash")}</button>
+      </div>`).join("");
+    $("[data-variant-add]").hidden = variants.length >= MAX_VARIANTS;
+    $(".admin-var-label").hidden = !variants.length;
+  }
+  const varBox = $("[data-variants]");
+  varBox.addEventListener("input", (e) => {
+    const row = e.target.closest("[data-var-row]"); if (!row) return;
+    const v = variants[+row.dataset.varRow];
+    if (e.target.matches("[data-var-name]")) v.name = e.target.value;
+    if (e.target.matches("[data-var-photo]")) v.photo = e.target.value === "" ? null : +e.target.value;
+    if (e.target.matches("[data-var-stock]")) v.out = !e.target.checked;
+  });
+  varBox.addEventListener("change", () => renderPreview());
+  varBox.addEventListener("click", (e) => {
+    const del = e.target.closest("[data-var-del]"); if (!del) return;
+    variants.splice(+del.closest("[data-var-row]").dataset.varRow, 1);
+    renderVariants(); renderPreview();
+  });
+  $("[data-variant-add]").addEventListener("click", () => {
+    variants.push({ name: "", photo: null, out: false });
+    renderVariants();
+    const inputs = $$("[data-var-name]", varBox); inputs[inputs.length - 1].focus();
+  });
+
+  /* ---------- Kit ---------- */
+  function renderKit() {
+    const items = kitItems.map(byId).filter(Boolean);
+    $("[data-kit-items]").innerHTML = items.length
+      ? items.map((x) => `<div class="akit-item"><img src="${img(x.img, 100)}" alt=""><span>${esc(shortName(x.name))}<small>${esc(x.id.toUpperCase())} · ${brl(x.card)}${x.out ? " · esgotado" : ""}</small></span><button type="button" class="icon-btn" aria-label="Tirar ${esc(shortName(x.name))} do kit" data-kit-del="${esc(x.id)}">${icon("x")}</button></div>`).join("")
+      : `<p class="admin-hint">Inclua pelo menos 2 produtos.</p>`;
+    const sum = items.reduce((s, x) => s + x.card, 0);
+    const price = parseMoney(F("price").value);
+    const calc = $("[data-kit-calc]");
+    if (!items.length) { calc.innerHTML = ""; return; }
+    calc.innerHTML = `Separados: <strong>${brl(sum)}</strong>` + (price > 0
+      ? price < sum ? ` · no kit: <strong>${brl(price)}</strong> · economia de <strong>${brl(sum - price)}</strong> (${Math.round((1 - price / sum) * 100)}%)` : ` · <span class="is-bad">o preço do kit precisa ser menor que ${brl(sum)}</span>`
+      : ` · defina o preço do kit em "Preço"`);
+  }
+  function addKitItem() {
+    const input = $("[data-kit-search]");
+    const val = input.value.trim();
+    if (!val) return;
+    const code = (val.match(/·\s*([\w-]+)\s*$/) || [])[1];
+    const low = val.toLowerCase();
+    const p = (code && byId(code.toLowerCase())) || byId(low) || UF.products.find((x) => shortName(x.name).toLowerCase() === low) || UF.products.find((x) => x.name.toLowerCase().includes(low));
+    if (!p || p.id === editingId) { input.focus(); return UF.toast(`<span><strong>Produto não encontrado.</strong><br>Escolha um da lista que aparece ao digitar.</span>`); }
+    if (p.kitItems && p.kitItems.length) return UF.toast(`<span>Um kit não pode ter outro kit dentro.</span>`);
+    if (kitItems.includes(p.id)) return UF.toast(`<span>Esse produto já está no kit.</span>`);
+    if (kitItems.length >= MAX_KIT) return UF.toast(`<span>Máximo de ${MAX_KIT} produtos por kit.</span>`);
+    kitItems.push(p.id); input.value = ""; renderKit(); renderPreview();
+  }
+  $("[data-kit-add]").addEventListener("click", addKitItem);
+  $("[data-kit-search]").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addKitItem(); } });
+  $("[data-kit-search]").addEventListener("change", addKitItem);
+  $("[data-kit-items]").addEventListener("click", (e) => {
+    const del = e.target.closest("[data-kit-del]"); if (!del) return;
+    kitItems = kitItems.filter((x) => x !== del.dataset.kitDel); renderKit(); renderPreview();
+  });
 
   function readPhoto(file) {
     return new Promise((resolve, reject) => {
@@ -253,8 +347,18 @@ UF.initAdmin = function () {
   photoBox.addEventListener("click", (e) => {
     const del = e.target.closest("[data-photo-del]");
     const main = e.target.closest("[data-photo-main]");
-    if (del) { photos.splice(+del.dataset.photoDel, 1); renderPhotos(); }
-    if (main) { const [p] = photos.splice(+main.dataset.photoMain, 1); photos.unshift(p); renderPhotos(); }
+    if (del) {
+      const d = +del.dataset.photoDel;
+      photos.splice(d, 1);
+      variants.forEach((v) => { if (v.photo === d) v.photo = null; else if (v.photo > d) v.photo -= 1; });
+      renderPhotos();
+    }
+    if (main) {
+      const m = +main.dataset.photoMain;
+      const [p] = photos.splice(m, 1); photos.unshift(p);
+      variants.forEach((v) => { if (v.photo === m) v.photo = 0; else if (Number.isInteger(v.photo) && v.photo < m) v.photo += 1; });
+      renderPhotos();
+    }
   });
   photoBox.addEventListener("dragover", (e) => { e.preventDefault(); photoBox.classList.add("is-drag"); });
   photoBox.addEventListener("dragleave", () => photoBox.classList.remove("is-drag"));
@@ -294,18 +398,26 @@ UF.initAdmin = function () {
     form.querySelector(`[name=limit][value="${lim}"]`).checked = true;
     F("promoEnd").value = p && p.promoEnd ? toLocalInput(p.promoEnd) : "";
     F("promoQty").value = p && p.promoQty !== undefined && p.promoQty !== null ? String(p.promoQty) : "";
+    variants = p && Array.isArray(p.variants) ? p.variants.map((v) => ({ name: v.name, photo: Number.isInteger(v.photo) ? v.photo : null, out: !!v.out })) : [];
+    F("variantLabel").value = (p && p.variantLabel) || "Cor";
+    kitItems = p && Array.isArray(p.kitItems) ? p.kitItems.filter((x) => byId(x)) : [];
+    F("isKit").checked = kitItems.length > 0;
+    $("[data-kit-search]").value = "";
+    $$("[name=species]", form).forEach((c) => (c.checked = !!(p && Array.isArray(p.species) && p.species.includes(c.value))));
     form.querySelector(`[name=tag][value="${p && p.tag ? p.tag : ""}"]`).checked = true;
     F("featured").checked = !!(p && p.featured);
     F("inStock").checked = !(p && p.out);
     updateDependent();
     renderPhotos();
+    renderKit();
     if (!dlg.open) dlg.showModal();
     dlg.scrollTop = 0;
     F("name").focus({ preventScroll: true });
   }
 
   form.addEventListener("input", (e) => {
-    if (e.target.matches("[data-on-sale], [data-cat-select], [name=limit]")) updateDependent();
+    if (e.target.matches("[data-on-sale], [data-cat-select], [name=limit], [data-is-kit]")) updateDependent();
+    if (e.target.matches("[name=price], [data-is-kit]")) renderKit();
     if (!errBox.hidden) showError("");
     renderPreview();
   });
@@ -346,6 +458,14 @@ UF.initAdmin = function () {
         const q = Number(F("promoQty").value);
         if (F("promoQty").value === "" || !Number.isInteger(q) || q < 0) { F("promoQty").focus(); return showError("Informe quantas unidades estão na promoção (número inteiro)."); }
       }
+    }
+    const named = variants.filter((v) => v.name.trim());
+    if (variants.length && named.length !== variants.length) return showError("Dê um nome a cada variação ou remova as que estão vazias.");
+    if (new Set(named.map((v) => v.name.trim().toLowerCase())).size !== named.length) return showError("Há variações com o mesmo nome.");
+    if (F("isKit").checked) {
+      if (kitItems.length < 2) { $("[data-kit-search]").focus(); return showError("Um kit precisa de pelo menos 2 produtos."); }
+      const sum = kitItems.map(byId).filter(Boolean).reduce((s, x) => s + x.card, 0);
+      if (!(price < sum)) { F("price").focus(); return showError(`O preço do kit precisa ser menor que a soma dos itens (${brl(sum)}).`); }
     }
     busy(saveBtn, true, "Salvando…");
     let res;
@@ -432,6 +552,7 @@ UF.initAdmin = function () {
       $("[data-admin-logout]", note).addEventListener("click", async () => { await C.signOut(); location.reload(); });
     }
     refresh();
+    if (UF.initAdminExtra) UF.initAdminExtra({ refresh, openEditor });
     const qs = new URLSearchParams(location.search);
     if (qs.has("novo")) openEditor(null);
     else if (qs.get("editar") && byId(qs.get("editar"))) openEditor(qs.get("editar"));

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>teste</title></head>
+<body>
+<pre id="out">rodando…</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+/* Teste automático do painel da loja. Rodar com o servidor local:
+   chrome --headless --dump-dom --virtual-time-budget=30000 http://127.0.0.1:5510/.claude/test-admin.html */
+const R = {};
+const f = document.getElementById("f");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const show = (s) => { R.passo = s; document.getElementById("out").textContent = "RESULT " + JSON.stringify(R, null, 1); };
+const load = (url) => new Promise((r) => { show("carregando " + url); f.onload = () => setTimeout(r, 600); f.src = url; });
+const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
+function set(d, sel, v) { const el = d.querySelector(sel); el.value = v; fire(el, "input"); fire(el, "change"); }
+
+(async () => {
+  try {
+    localStorage.removeItem("rassi-admin");
+    localStorage.removeItem("rassi-cart");
+    await load("/painel.html");
+    let w = f.contentWindow, d = w.document;
+    R.rowsInicio = d.querySelectorAll(".arow").length;
+    R.stats = [...d.querySelectorAll(".astat")].map((s) => s.textContent.trim().replace(/\s+/g, " "));
+    R.linkRodape = !!d.querySelector('.footer-bottom a[href="painel.html"]');
+
+    // Validação: salvar vazio
+    d.querySelector("[data-admin-new]").click();
+    R.editorAbriu = d.querySelector("#admin-editor").open;
+    d.querySelector("[data-admin-form]").requestSubmit();
+    R.erroVazio = d.querySelector("[data-editor-error]").textContent;
+
+    show("foto");
+    const cv = document.createElement("canvas"); cv.width = 1600; cv.height = 1200;
+    const cx = cv.getContext("2d"); cx.fillStyle = "#2a7"; cx.fillRect(0, 0, 1600, 1200); cx.fillStyle = "#f60"; cx.fillRect(400, 300, 800, 600);
+    const bin = atob(cv.toDataURL("image/png").split(",")[1]); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); const blob = new Blob([bytes], { type: "image/png" });
+    const dt = new DataTransfer(); dt.items.add(new File([blob], "isca.png", { type: "image/png" }));
+    const fi = d.querySelector("[data-photo-file]"); fi.files = dt.files; fire(fi, "change");
+    for (let i = 0; i < 40 && !d.querySelector(".aphoto"); i++) await sleep(250); show("foto lida");
+    R.fotos = d.querySelectorAll(".aphoto").length;
+    const im = new Image(); await Promise.race([new Promise((r) => { im.onload = r; im.src = d.querySelector(".aphoto img").src; }), sleep(3000)]);
+    R.fotoReduzida = `${im.naturalWidth}x${im.naturalHeight}`;
+
+    show("campos");
+    set(d, "[name=name]", "Isca Teste Rassi 11cm | Azul");
+    set(d, "[name=brand]", "Rassi");
+    set(d, "[name=cat]", "iscas");
+    set(d, "[name=type]", "Superfície");
+    set(d, "[name=price]", "120,00");
+    const sale = d.querySelector("[name=onSale]"); sale.checked = true; fire(sale, "input"); fire(sale, "change");
+    R.campoPromoVisivel = !d.querySelector("[data-promo-field]").hidden;
+    set(d, "[name=promo]", "130,00");
+    R.calcPromoMaior = d.querySelector("[data-calc]").textContent;
+    set(d, "[name=promo]", "89,90");
+    d.querySelector("[name=tag][value=Novidade]").checked = true; fire(d.querySelector("[name=tag][value=Novidade]"), "input");
+    const feat = d.querySelector("[name=featured]"); feat.checked = true; fire(feat, "input");
+    set(d, "[name=desc]", "Isca de superfície para tucunaré.\n\nTestada na represa.");
+    R.calc = d.querySelector("[data-calc]").textContent;
+    R.previa = d.querySelector("[data-preview] .pcard-title").textContent + " | " + d.querySelector("[data-preview] .pcard-badges").textContent;
+    d.querySelector("[data-admin-form]").requestSubmit();
+    await sleep(300);
+    R.editorFechou = !d.querySelector("#admin-editor").open;
+    const novo = w.UF.products[0];
+    R.novo = { id: novo.id, card: novo.card, list: novo.list, tag: novo.tag, featured: novo.featured, temFoto: novo.img.startsWith("data:image/jpeg") };
+    R.salvoBytes = localStorage.getItem("rassi-admin").length;
+    R.rowsDepois = d.querySelectorAll(".arow").length;
+
+    // Esgotado pela lista
+    const chk = d.querySelector(`[data-stock="${novo.id}"]`); chk.click(); await sleep(200);
+    R.esgotado = w.UF.products.find((p) => p.id === novo.id).out === true;
+
+    // Editar: campos carregados
+    d.querySelector(`[data-edit="${novo.id}"]`).click();
+    R.edicao = { preco: d.querySelector("[name=price]").value, promo: d.querySelector("[name=promo]").value, promocao: d.querySelector("[name=onSale]").checked, estoque: d.querySelector("[name=inStock]").checked, titulo: d.querySelector("[data-editor-title]").textContent };
+    d.querySelector("[data-editor-close]").click();
+
+    // Editar produto do catálogo original (tirar da promoção)
+    d.querySelector('[data-edit="r-stick"]').click();
+    const s2 = d.querySelector("[name=onSale]"); s2.checked = false; fire(s2, "input"); fire(s2, "change");
+    set(d, "[name=price]", "59,90");
+    d.querySelector("[data-admin-form]").requestSubmit(); await sleep(200);
+    const st = w.UF.products.find((p) => p.id === "r-stick");
+    R.edicaoOriginal = { card: st.card, list: st.list ?? null };
+
+    // Site: home, produto, categoria
+    await load("/index.html"); w = f.contentWindow; d = w.document;
+    const ids = (rail) => [...d.querySelectorAll(`[data-rail="${rail}"] .pcard`)].map((c) => c.dataset.id);
+    R.home = { lancamentos: ids("lancamentos")[0], vitrine: ids("vitrine")[0], ofertasTemNovo: ids("ofertas").includes(novo.id), ofertasTemStick: ids("ofertas").includes("r-stick") };
+    R.homeEsgotado = d.querySelector(`.pcard[data-id="${novo.id}"] .pcard-cta`).textContent.trim();
+    await load(`/produto.html?id=${novo.id}`); w = f.contentWindow; d = w.document;
+    R.produto = { h1: d.querySelector("h1").textContent, botao: d.querySelector("[data-buy]").textContent.trim(), desabilitado: d.querySelector("[data-buy]").disabled, desc: d.querySelectorAll("[data-desc] p").length, selo: d.querySelector(".verified").textContent.trim() };
+    w.UF.addToCart(novo.id); R.carrinhoEsgotado = (JSON.parse(localStorage.getItem("rassi-cart") || "[]")).length;
+    await load("/categoria.html?cat=iscas"); w = f.contentWindow; d = w.document;
+    R.categoria = { total: d.querySelector("[data-count]").textContent, primeiro: d.querySelector(".pcard").dataset.id };
+
+    // Excluir
+    await load(`/painel.html?editar=${novo.id}`); w = f.contentWindow; d = w.document;
+    w.confirm = () => true;
+    d.querySelector("[data-editor-delete]").click(); await sleep(200);
+    R.excluido = !w.UF.products.some((p) => p.id === novo.id);
+    w.UF.catalog.reset();
+    R.resetOk = !localStorage.getItem("rassi-admin");
+  } catch (e) { R.ERRO = e.message + " | " + e.stack; }
+  show("fim");
+})();
+</script>
+</body></html>

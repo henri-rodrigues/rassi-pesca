@@ -1,0 +1,61 @@
+# Publica o site no GitHub Pages a cada push na branch main.
+# Variáveis opcionais (Settings > Secrets and variables > Actions > Variables):
+#   SUPABASE_URL, SUPABASE_ANON_KEY  sobrescrevem assets/js/config.js (ex.: banco de produção)
+#   SITE_MODE = producao              tira a faixa "Demonstração" e deixa o Google indexar
+name: Publicar no GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Montar o site
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          SITE_MODE: ${{ vars.SITE_MODE }}
+        run: |
+          mkdir -p _site
+          cp index.html categoria.html produto.html painel.html _site/
+          cp -r assets _site/
+          touch _site/.nojekyll
+          DEMO=true
+          if [ "$SITE_MODE" = "producao" ]; then DEMO=false; fi
+          if [ -n "$SUPABASE_URL" ]; then
+            printf 'window.UF = window.UF || {};\nUF.SUPABASE = { url: "%s", anonKey: "%s" };\nUF.SITE = { demo: %s };\n' \
+              "$SUPABASE_URL" "$SUPABASE_ANON_KEY" "$DEMO" > _site/assets/js/config.js
+          else
+            sed -i "s/demo: true/demo: $DEMO/" _site/assets/js/config.js
+          fi
+          if [ "$DEMO" = "true" ]; then
+            # Demonstração: pede para os buscadores não mostrarem o site
+            sed -i 's|<meta charset="utf-8">|<meta charset="utf-8">\n  <meta name="robots" content="noindex, nofollow">|' _site/*.html
+          fi
+          echo "Publicando: banco=${SUPABASE_URL:-config.js do repositório} demonstração=$DEMO"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

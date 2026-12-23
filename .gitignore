@@ -1,0 +1,28 @@
+# Repositório público: materiais da proposta, contatos e arquivos locais ficam fora.
+apresentacao-cliente/
+email/
+_backup-universo-fishing/
+RETROFIT.md
+publicar-netlify/
+_site/
+
+# Ferramentas locais: só entram as que servem para o código
+.claude/*
+!.claude/serve.ps1
+!.claude/build-seed.ps1
+!.claude/gen-seed.html
+!.claude/build-single.ps1
+!.claude/test-admin.html
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Configuração local do Claude Code (MCP)
+.mcp.json
+node_modules/
+
+
+# Outro projeto na mesma pasta (não faz parte do site da Rassi)
+bach-musicale/

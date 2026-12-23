@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Gerar seed.sql</title></head>
+<body>
+<!-- Usado por .claude/build-seed.ps1 (Chrome headless --dump-dom). Converte data.js em SQL. -->
+<pre id="out"></pre>
+<script src="../assets/js/data.js"></script>
+<script>localStorage.removeItem("rassi-admin");</script>
+<script src="../assets/js/catalog.js"></script>
+<script>
+  const lit = (v) => {
+    if (v === null || v === undefined) return "null";
+    if (typeof v === "number") return String(v);
+    if (typeof v === "boolean") return v ? "true" : "false";
+    if (Array.isArray(v)) return `array[${v.map(lit).join(", ")}]`;
+    if (typeof v === "object") return `${lit(JSON.stringify(v))}::jsonb`;
+    return `'${String(v).replace(/'/g, "''")}'`;
+  };
+  const cols = ["id", "name", "brand", "category", "type", "image", "images", "price", "list_price", "tag", "featured", "sold_out", "description", "length_m", "parts", "extra"];
+  const base = Date.parse("2026-01-01T12:00:00Z");
+  const rows = UF.products.map((p, i) => {
+    const r = UF.catalog.toRow(p);
+    // created_at decrescente mantém a ordem de data.js; updated_at igual = "não editado no painel"
+    const t = new Date(base - i * 1000).toISOString();
+    return `  (${cols.map((c) => c === "images" && r[c] ? `${lit(r[c])}::text[]` : lit(r[c])).join(", ")}, ${lit(t)}, ${lit(t)})`;
+  });
+  document.getElementById("out").textContent =
+`-- Produtos iniciais do catálogo (gerado de assets/js/data.js por .claude/build-seed.ps1).
+-- Rode DEPOIS do schema.sql. Não sobrescreve produtos que já existem no banco.
+insert into public.products (${cols.join(", ")}, created_at, updated_at) values
+${rows.join(",\n")}
+on conflict (id) do nothing;
+-- ${rows.length} produtos
+`;
+</script>
+</body>
+</html>
